@@ -3,7 +3,7 @@
 'use strict';
 {
 const { GROUPS, EQUIP, EX, DEV, SAMPLE, PHOTO } = window.SB_DATA;
-const VERSION = '1.6.0';
+const VERSION = '1.7.0';
 const DAY = 864e5;
 
 /* ---------- Hilfsfunktionen ---------- */
@@ -90,15 +90,19 @@ function migrate(d) {
   if (pv < 2) {
     d.plans = d.plans.filter(p => p.name !== 'Beispielplan');
     if (!d.plans.some(p => p.name === SAMPLE.name)) d.plans.unshift(samplePlan());
-    d.planV = SAMPLE.planV;
-  } else if (pv < 3) {
-    // v3: Seitheben und Bizepscurl an den Gym80-Maschinen
-    for (const p of d.plans.filter(p => p.name === SAMPLE.name)) for (const day of p.days) for (const it of day.items) {
-      if (it.exId === 'seitheben_kz_einarmig') { it.exId = 'seitheben_ma'; it.varId = 'g80_seitheben'; }
-      else if (it.exId === 'bizeps_ma' && it.varId === 'std') it.varId = 'g80_armcurl';
+  } else {
+    const mine = d.plans.filter(p => p.name === SAMPLE.name).flatMap(p => p.days).flatMap(day => day.items);
+    if (pv < 3) // v3: Seitheben und Bizepscurl an den Gym80-Maschinen
+      for (const it of mine) {
+        if (it.exId === 'seitheben_kz_einarmig') { it.exId = 'seitheben_ma'; it.varId = 'g80_seitheben'; }
+        else if (it.exId === 'bizeps_ma' && it.varId === 'std') it.varId = 'g80_armcurl';
+      }
+    if (pv < 4) { // v4: mehr Volumen für Schulterbreite und Beine
+      const sets = { seitheben_ma: 4, beinpresse: 4, beinstrecker: 3, beinbeuger_sitz: 3 };
+      for (const it of mine) if (sets[it.exId] && (it.sets || 0) < sets[it.exId]) it.sets = sets[it.exId];
     }
-    d.planV = SAMPLE.planV;
   }
+  if (pv < SAMPLE.planV) d.planV = SAMPLE.planV;
   return d;
 }
 let saveChain = Promise.resolve();

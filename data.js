@@ -143,21 +143,21 @@ window.SB_DATA = (function () {
   // Seitheben erst nach der Schulterpresse, Arme und Beinisolation am Schluss).
   const SAMPLE = {
     name: 'Mein Plan',
-    planV: 3,
+    planV: 4,
     days: [
       { name: 'Ganzkörper', items: [
-        P('beinpresse', 'tg_legpress', 3, 8, 12),
+        P('beinpresse', 'tg_legpress', 4, 8, 12),
         P('brustpresse_ma', 'tg_chestpress', 3, 6, 10),
         P('latzug_ma', 'tg_vertical', 3, 8, 12),
         P('schulterpresse_ma', 'tg_shoulderpress', 3, 8, 12),
         P('rudern_ma', 'tg_lowrow', 3, 8, 12),
         P('butterfly_ma', 'tg_pectoral', 2, 10, 15),
-        P('seitheben_ma', 'g80_seitheben', 3, 12, 15),
+        P('seitheben_ma', 'g80_seitheben', 4, 12, 15),
         P('reverse_fly_ma', 'tg_reversefly', 2, 12, 15),
         P('bizeps_ma', 'g80_armcurl', 3, 10, 12),
         P('trizeps_kz_seil', null, 3, 10, 12),
-        P('beinstrecker', 'tg_legextension', 2, 10, 15),
-        P('beinbeuger_sitz', 'tg_legcurl', 2, 10, 15)] }
+        P('beinstrecker', 'tg_legextension', 3, 10, 15),
+        P('beinbeuger_sitz', 'tg_legcurl', 3, 10, 15)] }
     ]
   };
   // Fotos: Free Exercise DB (github.com/yuhonas/free-exercise-db), gemeinfrei (Unlicense). sim = ähnliche, nicht identische Übung.
