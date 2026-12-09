@@ -3,7 +3,7 @@
 'use strict';
 {
 const { GROUPS, EQUIP, EX, DEV, SAMPLE, PHOTO } = window.SB_DATA;
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const DAY = 864e5;
 
 /* ---------- Hilfsfunktionen ---------- */
@@ -74,9 +74,10 @@ function samplePlan() {
   return { id: uid(), name: SAMPLE.name, days: SAMPLE.days.map(d => ({ id: uid(), name: d.name, items: d.items.map(i => ({ id: uid(), ...i })) })) };
 }
 function fresh() {
-  return { v: 1, created: Date.now(), settings: { hyp: 20, step: { ma: 2.5, kz: 1.25, kh: 1, lh: 2.5, kg: 1 } }, exo: {}, cex: [], devo: {}, cdev: [], plans: [samplePlan()], sessions: [], active: null, lastExport: null };
+  return { v: 1, created: Date.now(), settings: { hyp: 20, step: { ma: 2.5, kz: 1.25, kh: 1, lh: 2.5, kg: 1 } }, exo: {}, cex: [], devo: {}, cdev: [], plans: [samplePlan()], planV: SAMPLE.planV, sessions: [], active: null, lastExport: null };
 }
 function migrate(d) {
+  const pv = (d && d.planV) || 1;
   const f = fresh();
   d = Object.assign({}, f, d || {});
   d.settings = Object.assign({}, f.settings, d.settings || {});
@@ -84,6 +85,12 @@ function migrate(d) {
   for (const k of ['exo', 'devo']) d[k] = d[k] || {};
   for (const k of ['cex', 'cdev', 'plans', 'sessions']) d[k] = Array.isArray(d[k]) ? d[k] : [];
   d.sessions.sort((a, b) => a.start - b.start);
+  // Einmalig: alte Beispielpläne entfernen und den persönlichen Plan anlegen (Verlauf bleibt unverändert)
+  if (pv < SAMPLE.planV) {
+    d.plans = d.plans.filter(p => p.name !== 'Beispielplan');
+    if (!d.plans.some(p => p.name === SAMPLE.name)) d.plans.unshift(samplePlan());
+    d.planV = SAMPLE.planV;
+  }
   return d;
 }
 let saveChain = Promise.resolve();
@@ -925,7 +932,11 @@ async function boot() {
   if (navigator.storage && navigator.storage.persist) {
     try { const p = await navigator.storage.persisted() || await navigator.storage.persist(); U.persist = p; } catch (e) { }
   }
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => { });
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    const hadCtrl = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadCtrl && !U.reloading) { U.reloading = true; save().then(() => location.reload()); } });
+    navigator.serviceWorker.register('sw.js').catch(() => { });
+  }
 }
 const mo = new MutationObserver(() => { const el = $('#persist'); if (el && !el.textContent) el.textContent = U.persist ? 'Dauerhafter Speicher ist aktiv.' : 'Tipp: Als App zum Home-Bildschirm hinzufügen, damit iOS die Daten nicht automatisch entfernt.'; });
 mo.observe(document.body, { childList: true, subtree: true });

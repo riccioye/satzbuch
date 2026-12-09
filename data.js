@@ -137,21 +137,25 @@ window.SB_DATA = (function () {
   ];
 
   const P = (exId, varId, sets, rmin, rmax) => ({ exId, varId: varId || 'std', sets, rmin, rmax });
+  // Persönlicher Ganzkörperplan mit Oberkörper-Fokus (Reihenfolge: gross vor klein, Druck und Zug im Wechsel,
+  // Seitheben erst nach der Schulterpresse, Arme und Beinisolation am Schluss).
   const SAMPLE = {
-    name: 'Beispielplan',
+    name: 'Mein Plan',
+    planV: 2,
     days: [
-      { name: 'Oberkörper A', items: [
-        P('brustpresse_ma', 'tg_chestpress', 3, 8, 12), P('latzug_ma', 'tg_vertical', 3, 8, 12),
-        P('schulterpresse_ma', 'tg_shoulderpress', 3, 8, 12), P('seitheben_kz_einarmig', null, 3, 12, 15),
-        P('trizeps_kz_seil', null, 3, 10, 12), P('curl_kh', null, 3, 10, 12)] },
-      { name: 'Oberkörper B', items: [
-        P('rudern_ma', 'tg_lowrow', 3, 8, 12), P('butterfly_ma', 'tg_pectoral', 3, 10, 12),
-        P('reverse_fly_ma', 'tg_reversefly', 3, 12, 15), P('latzug_kz_eng', null, 3, 8, 12),
-        P('seitheben_kz_beidseitig', null, 3, 12, 15), P('hammer_kh', null, 3, 10, 12), P('trizeps_ueberkopf_kz', null, 3, 10, 12)] },
       { name: 'Ganzkörper', items: [
-        P('beinpresse', 'tg_legpress', 3, 8, 12), P('beinstrecker', 'tg_legextension', 3, 10, 15),
-        P('beinbeuger_sitz', 'tg_legcurl', 3, 10, 15), P('abduktor_ma', 'tg_abductor', 2, 12, 15),
-        P('brustpresse_ma', 'tg_chestpress', 3, 8, 12), P('rudern_ma', 'tg_lowrow', 3, 8, 12), P('bauch_ma', 'tg_totalabdominal', 3, 10, 15)] }
+        P('beinpresse', 'tg_legpress', 3, 8, 12),
+        P('brustpresse_ma', 'tg_chestpress', 3, 6, 10),
+        P('latzug_ma', 'tg_vertical', 3, 8, 12),
+        P('schulterpresse_ma', 'tg_shoulderpress', 3, 8, 12),
+        P('rudern_ma', 'tg_lowrow', 3, 8, 12),
+        P('butterfly_ma', 'tg_pectoral', 2, 10, 15),
+        P('seitheben_kz_einarmig', null, 3, 12, 15),
+        P('reverse_fly_ma', 'tg_reversefly', 2, 12, 15),
+        P('bizeps_ma', null, 3, 10, 12),
+        P('trizeps_kz_seil', null, 3, 10, 12),
+        P('beinstrecker', 'tg_legextension', 2, 10, 15),
+        P('beinbeuger_sitz', 'tg_legcurl', 2, 10, 15)] }
     ]
   };
   // Fotos: Free Exercise DB (github.com/yuhonas/free-exercise-db), gemeinfrei (Unlicense). sim = ähnliche, nicht identische Übung.
