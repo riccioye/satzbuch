@@ -3,7 +3,7 @@
 'use strict';
 {
 const { GROUPS, EQUIP, EX, DEV, SAMPLE, PHOTO } = window.SB_DATA;
-const VERSION = '1.5.0';
+const VERSION = '1.6.0';
 const DAY = 864e5;
 
 /* ---------- Hilfsfunktionen ---------- */
@@ -603,6 +603,23 @@ function draftOf(it) {
   if (!it.draft) { const l = it.sets.filter(s => s.done).at(-1); it.draft = { w: l ? l.w : null, r: l ? l.r : null, h: l ? l.h : it.hyp }; }
   return it.draft;
 }
+// Richtlinie: Ziel aus dem Plan + Steigerungs-Empfehlung aus dem letzten Training (gleiche Übung, gleiches Gerät)
+function guideOf(it, e, rec) {
+  const t = it.t || {}, rmin = t.rmin, rmax = t.rmax;
+  const goal = (rmin || rmax ? `${t.sets || it.sets.length} × ${rmin || ''}${rmax && rmax !== rmin ? '–' + rmax : ''} Wdh` : plS(it.sets.length)) + ' · 1–3 Wdh Reserve';
+  let tip = '', up = null;
+  if (rec && rmax) {
+    const ws = rec.sets.filter(x => x.w > 0);
+    if (ws.length) {
+      const top = Math.max(...ws.map(x => x.w)), atTop = ws.filter(x => x.w === top);
+      const st = +D.settings.step[e.eq] || 2.5, inc = Math.max(st, Math.round(top * 0.025 / st) * st);
+      if (atTop.every(x => x.r >= rmax)) { up = r2(top + inc); tip = `Ziel erreicht (${rmax} Wdh) → heute ${fmtN(up)} kg`; }
+      else if (rmin && atTop.some(x => x.r < rmin)) tip = `Unter ${rmin} Wdh → ${fmtN(top)} kg halten oder leicht senken`;
+      else tip = `${fmtN(top)} kg halten, 1 Wdh mehr pro Satz anstreben`;
+    }
+  }
+  return { goal, tip, up };
+}
 function drawWork() {
   const host = $('#work'), a = D.active;
   if (!U.workOpen || !a) { host.hidden = true; return; }
@@ -625,10 +642,11 @@ function drawWork() {
   const tgt = it.t && (it.t.rmin || it.t.rmax) ? `Ziel ${it.t.sets || it.sets.length} × ${it.t.rmin || ''}${it.t.rmax && it.t.rmax !== it.t.rmin ? '–' + it.t.rmax : ''} Wdh` : '';
   // Letztes Training
   const rec = lastRec(it.exId, it.varId, a.start);
+  const gd = guideOf(it, e, rec);
   let last = '';
   if (rec) {
     const sm = lastSummary(rec);
-    last = `<div class="last col"><div class="r1"><div class="l1"><b>Letztes Training</b> · ${fmtDate(rec.s.start, false)} · ${plS(rec.sets.length)}</div><button class="btn adopt" data-a="adopt">Übernehmen</button></div>${sm.mode !== 'Normal' ? `<div class="hm">${esc(sm.mode)}</div>` : ''}<div class="l2">${esc(sm.line)}</div>${sm.eccLine ? `<div class="l3">${esc(sm.eccLine)}</div>` : ''}</div>`;
+    last = `<div class="last col"><div class="r1"><div class="l1"><b>Letztes Training</b> · ${fmtDate(rec.s.start, false)} · ${plS(rec.sets.length)}</div><button class="btn adopt" data-a="adopt">Übernehmen</button></div>${sm.mode !== 'Normal' ? `<div class="hm">${esc(sm.mode)}</div>` : ''}<div class="l2">${esc(sm.line)}</div>${sm.eccLine ? `<div class="l3">${esc(sm.eccLine)}</div>` : ''}${gd.tip ? (gd.up ? `<button class="tipb" data-a="adopt" data-up="${gd.up}"><span>↗ ${esc(gd.tip)}</span><u>Übernehmen</u></button>` : `<div class="tip">→ ${esc(gd.tip)}</div>`) : ''}</div>`;
   } else {
     const o = lastOther(it.exId, it.varId);
     if (o) { const sm = lastSummary(o); last = `<div class="last other"><div class="tx"><div class="l1"><b>Erstmals auf ${esc(varLabel(it.varId))}</b> – Felder leer</div><div class="l2 mut">Nur zur Info, ${esc(varLabel(o.varId) || o.vn)} am ${fmtDate(o.s.start, false)}: ${esc(sm.line)}${sm.mode !== 'Normal' ? ' · ' + esc(sm.mode) : ''} · wird nicht übernommen</div></div></div>`; }
@@ -644,6 +662,7 @@ function drawWork() {
   <div class="wpanel">
     <div class="wname"><h2>${esc(e.n)}</h2><span class="pos">${a.idx + 1} / ${a.items.length}</span><button class="iconbtn sf" style="width:40px;height:40px" data-a="details" aria-label="Details">${ico('info')}</button></div>
     ${vids.length > 1 ? `<div class="vars" role="group" aria-label="Gerät wählen">${vids.map(v => { const d = getDev(v); return `<button class="vbtn" data-a="switchVar" data-v="${v}" aria-pressed="${v === it.varId}">${d && d.brand === 'Gym80' && d.number ? `Gym80 <span class="badge num">${esc(d.number)}</span>` : esc(devLabel(d))}${v !== it.varId && v !== vids[0] ? '' : ''}</button>`; }).join('')}</div>` : (it.varId !== 'std' ? `<div class="xs mut" style="margin-top:4px">${esc(varLabel(it.varId))}</div>` : '')}
+    <div class="goal"><b>Ziel</b> ${esc(gd.goal)}</div>
     ${last}
     <div class="wsets" aria-label="Sätze">${chips}</div>
     <div class="ed">
@@ -673,7 +692,7 @@ function workSheetDetails() {
   const it = curItem(), e = getEx(it.exId) || {}, d = getDev(it.varId);
   return `<div class="sh"><h2>${esc(e.n)}</h2><button class="btn ghost" data-a="sheetClose">Schliessen</button></div>
   ${photoHTML(media(it.exId, it.varId), 'photo', e.n)}
-  <dl class="kv" style="margin-top:12px"><dt>Muskeln</dt><dd>${esc(e.m || '–')}</dd><dt>Gerät</dt><dd>${esc(EQUIP[e.eq] || '')}${d ? ' · ' + esc(devLabel(d)) : ''}</dd>${d && d.number ? `<dt>Nummer</dt><dd><span class="badge num">${esc(d.number)}</span></dd>` : ''}${d && d.note ? `<dt>Standort</dt><dd>${esc(d.note)}</dd>` : ''}${it.t ? `<dt>Ziel</dt><dd>${it.t.sets || '–'} Sätze · ${it.t.rmin || '–'}–${it.t.rmax || '–'} Wdh</dd>` : ''}<dt>Hypertrophie</dt><dd>${hypAvail(it.varId) ? 'verfügbar · +' + D.settings.hyp + ' % zurück' : 'an diesem Gerät nicht verfügbar'}</dd></dl>
+  <dl class="kv" style="margin-top:12px"><dt>Muskeln</dt><dd>${esc(e.m || '–')}</dd><dt>Gerät</dt><dd>${esc(EQUIP[e.eq] || '')}${d ? ' · ' + esc(devLabel(d)) : ''}</dd>${d && d.number ? `<dt>Nummer</dt><dd><span class="badge num">${esc(d.number)}</span></dd>` : ''}${d && d.note ? `<dt>Standort</dt><dd>${esc(d.note)}</dd>` : ''}${it.t ? `<dt>Ziel</dt><dd>${it.t.sets || '–'} Sätze · ${it.t.rmin || '–'}–${it.t.rmax || '–'} Wdh · 1–3 Wdh Reserve</dd>` : ''}<dt>Hypertrophie</dt><dd>${hypAvail(it.varId) ? 'verfügbar · +' + D.settings.hyp + ' % zurück' : 'an diesem Gerät nicht verfügbar'}</dd></dl>
   ${e.c ? `<p>${esc(e.c)}</p>` : ''}
   <div class="stack"><button class="btn blk" data-a="workReplace">${ico('swap')} Übung ersetzen (nur diese Einheit)</button>
   <label class="btn blk">${ico('cam')} Eigenes Foto ${d ? 'dieses Geräts' : 'dieser Übung'}<input type="file" accept="image/*" hidden data-c="photo" data-key="${d ? 'dev:' + d.id : 'ex:' + it.exId}"></label>
@@ -706,14 +725,15 @@ function switchVar(v) {
   }
   a.changed = true; save(); drawWork(); toast('Gerät: ' + varLabel(v));
 }
-function adoptLast() {
+function adoptLast(up) {
   const it = curItem(), rec = lastRec(it.exId, it.varId, D.active.start); if (!rec) return;
+  const top = up ? Math.max(...rec.sets.map(x => x.w || 0)) : null;
   const open = it.sets.filter(s => !s.done);
   const hypOK = hypAvail(it.varId);
   rec.sets.forEach((ls, i) => {
     let s = open[i];
     if (!s) { s = mkSet(); it.sets.push(s); }
-    s.w = ls.w; s.r = ls.r; s.h = hypOK && !!ls.h; s.p = s.h ? D.settings.hyp : 0;
+    s.w = up && ls.w === top ? up : ls.w; s.r = ls.r; s.h = hypOK && !!ls.h; s.p = s.h ? D.settings.hyp : 0;
   });
   if (hypOK && rec.sets.every(s => s.h)) it.hyp = true;
   it.sel = null; selSet(it);
@@ -905,7 +925,7 @@ const A = {
   discard: async () => { if (!await ask('Training verwerfen?', 'Die Einheit und alle erfassten Sätze werden nicht gespeichert.', 'Verwerfen', true)) return; D.active = null; closeSheet(); await save(); closeWork(); },
   exPrev: () => { if (D.active.idx > 0) { D.active.idx--; save(); drawWork(); } },
   exNext: () => { if (D.active.idx < D.active.items.length - 1) { D.active.idx++; save(); drawWork(); } },
-  switchVar: d => switchVar(d.v), adopt: adoptLast,
+  switchVar: d => switchVar(d.v), adopt: d => adoptLast(d.up ? +d.up : null),
   selSet: d => { const it = curItem(); it.sel = d.id; drawWork(); },
   selNew: () => { const it = curItem(); it.sel = 'new'; it.draft = null; draftOf(it); drawWork(); },
   inc: d => {
