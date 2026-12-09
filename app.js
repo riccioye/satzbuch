@@ -3,7 +3,7 @@
 'use strict';
 {
 const { GROUPS, EQUIP, EX, DEV, SAMPLE, PHOTO } = window.SB_DATA;
-const VERSION = '2.0.0';
+const VERSION = '2.0.2';
 const DAY = 864e5;
 
 /* ---------- Hilfsfunktionen ---------- */
@@ -777,7 +777,7 @@ function drawWork() {
       <div class="stp"><button data-a="inc" data-f="w" data-d="-1" aria-label="Gewicht verringern">−</button><label><input id="inW" inputmode="decimal" enterkeyhint="next" autocomplete="off" data-c="w" value="${cur.w ?? ''}" placeholder="–" aria-label="Gewicht in ${wLabel}"><small>${wLabel}</small></label><button data-a="inc" data-f="w" data-d="1" aria-label="Gewicht erhöhen">+</button></div>
       <div class="stp"><button data-a="inc" data-f="r" data-d="-1" aria-label="Wiederholungen verringern">−</button><label><input id="inR" inputmode="numeric" enterkeyhint="done" autocomplete="off" data-c="r" value="${cur.r ?? ''}" placeholder="–" aria-label="Wiederholungen"><small>Wdh${it.t && (it.t.rmin || it.t.rmax) ? ' · Ziel ' + (it.t.rmin || '') + (it.t.rmax && it.t.rmax !== it.t.rmin ? '–' + it.t.rmax : '') : ''}</small></label><button data-a="inc" data-f="r" data-d="1" aria-label="Wiederholungen erhöhen">+</button></div>
     </div>
-    ${hypOK ? `<div class="hrow"><label class="tog"><input type="checkbox" data-c="hypItem" ${it.hyp ? 'checked' : ''}> Hypertrophie</label><label class="tog xs" style="font-weight:600;color:var(--mut)"><input type="checkbox" data-c="hypSet" ${cur.h ? 'checked' : ''}> nur Satz ${setNo}</label></div>${hinfo ? `<div class="hinfo">${esc(hinfo)}</div>` : ''}` : ''}
+    ${hypOK ? `<div class="hrow"><label class="tog"><input type="checkbox" data-c="hypItem" ${it.hyp ? 'checked' : ''}> Hypertrophie</label><span class="xs mut">gilt für alle Sätze</span></div>${hinfo ? `<div class="hinfo">${esc(hinfo)}</div>` : ''}` : ''}
     <div class="wact"><button class="iconbtn" data-a="exPrev" aria-label="Vorherige Übung" ${a.idx === 0 ? 'disabled' : ''}>${ico('prev')}</button>
       ${editingDone ? `<div class="row" style="gap:8px"><button class="btn lg grow dng" data-a="setDel">Löschen</button><button class="btn pri lg grow" data-a="setOk">Fertig</button></div>`
         : allDone && a.idx < a.items.length - 1 ? `<div class="row" style="gap:8px"><button class="btn lg grow" data-a="setConfirm" aria-label="Zusätzlichen Satz ${setNo} bestätigen">+ Satz ${setNo}</button><button class="btn pri lg grow" data-a="exNext">Weiter</button></div>`
@@ -842,9 +842,10 @@ function adoptLast(up) {
   rec.sets.forEach((ls, i) => {
     let s = open[i];
     if (!s) { s = mkSet(); it.sets.push(s); }
-    s.w = up && ls.w === top ? up : ls.w; s.r = ls.r; s.h = hypOK && !!ls.h; s.p = s.h ? D.settings.hyp : 0;
+    s.w = up && ls.w === top ? up : ls.w; s.r = ls.r; s.p = s.h ? D.settings.hyp : 0;
   });
-  if (hypOK && rec.sets.every(s => s.h)) it.hyp = true;
+  it.hyp = hypOK && rec.sets.some(s => s.h);
+  for (const s of it.sets) { s.h = it.hyp; if (s.done) s.p = s.h ? (s.p || D.settings.hyp) : 0; }
   it.sel = null; selSet(it);
   save(); drawWork(); toast('Werte als Vorschlag übernommen – bitte jeden Satz bestätigen');
 }
@@ -854,7 +855,7 @@ function confirmSet() {
   if (!(src.r >= 1)) { toast('Bitte Wiederholungen eingeben'); $('#inR')?.focus(); return; }
   if (src.w == null && e.eq !== 'kg') { toast('Bitte Gewicht eingeben (0 für ohne Gewicht)'); $('#inW')?.focus(); return; }
   if (!s) { s = mkSet(); Object.assign(s, { w: src.w, r: src.r, h: src.h }); it.sets.push(s); it.draft = null; }
-  s.w = s.w ?? 0; s.r = Math.round(s.r); s.h = hypAvail(it.varId) && !!s.h; s.p = s.h ? D.settings.hyp : 0; s.done = true; s.at = Date.now();
+  s.w = s.w ?? 0; s.r = Math.round(s.r); s.h = hypAvail(it.varId) && !!it.hyp; s.p = s.h ? D.settings.hyp : 0; s.done = true; s.at = Date.now();
   D.active.restEnd = Date.now() + (it.rest || restDefault(it.exId)) * 1000; D.active.restAlerted = false;
   try { if (!U.ac && D.settings.sound) U.ac = new (window.AudioContext || window.webkitAudioContext)(); if (U.ac && U.ac.state === 'suspended') U.ac.resume(); } catch (e) { }
   it.draft = { w: s.w, r: s.r, h: s.h };
@@ -1081,8 +1082,8 @@ const C = {
   step: (v, d) => { const n = num(v); if (n > 0) { D.settings.step[d.k] = n; saveSoon(); } },
   w: v => { const it = curItem(), s = selSet(it) || draftOf(it); s.w = num(v); if (s === it.draft) s.edited = true; saveSoon(); updHint(); },
   r: v => { const it = curItem(), s = selSet(it) || draftOf(it); const n = num(v); s.r = n == null ? null : Math.round(n); if (s === it.draft) s.edited = true; saveSoon(); },
-  hypItem: (v, d, el) => { const it = curItem(); it.hyp = el.checked; for (const s of it.sets) if (!s.done) { s.h = el.checked; } if (it.draft) it.draft.h = el.checked; save(); drawWork(); },
-  hypSet: (v, d, el) => { const it = curItem(), s = selSet(it) || draftOf(it); s.h = el.checked; if (s.done) s.p = s.h ? D.settings.hyp : 0; save(); drawWork(); },
+  hypItem: (v, d, el) => { const it = curItem(); it.hyp = el.checked; for (const s of it.sets) { s.h = el.checked; if (s.done) s.p = s.h ? (s.p || D.settings.hyp) : 0; } if (it.draft) it.draft.h = el.checked; save(); drawWork(); },
+
   photo: async (v, d, el) => { const f = el.files && el.files[0]; if (!f) return; try { U.photos[d.key] = await resizeImage(f); await savePhotos(); toast('Foto gespeichert'); if (U.sheet) drawSheet(); render(); drawWork(); } catch (e) { toast(e.message); } },
   import: (v, d, el) => { const f = el.files && el.files[0]; if (f) importData(f); el.value = ''; }
 };

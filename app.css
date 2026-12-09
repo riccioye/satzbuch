@@ -431,3 +431,6 @@ input[type=date].inp{font-size:15px;padding:0 8px;-webkit-appearance:none;appear
 .li-d[open] summary::after{transform:rotate(90deg)}
 .li-d[open]{padding-bottom:14px}
 @media (max-width:360px){.tabs button span{font-size:9.5px;letter-spacing:-.01em}}
+.hdev{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);background:var(--bg);border-radius:10px;min-height:36px;padding:0 10px;font-size:13px;font-weight:600;color:var(--mut);white-space:nowrap}
+.hdev.on{border-color:var(--hyp);background:var(--hyp-soft);color:var(--hyp)}
+.hdev .ico{width:14px;height:14px}
