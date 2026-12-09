@@ -2,11 +2,6 @@
 
 Persönliche Trainings-App (installierbare Web-App) für das iPhone: Trainingspläne, Satzerfassung im Gym, Fortschritt über Wochen und Monate. Deutsch (Schweiz), Kilogramm, offline nutzbar.
 
-## Installation auf dem iPhone
-1. Die App-Adresse in **Safari** öffnen.
-2. Teilen-Symbol → **«Zum Home-Bildschirm»** → **Hinzufügen**.
-3. Fittrack einmal über das neue Icon öffnen, solange Internet da ist. Danach funktioniert die App auch ohne Empfang.
-
 ## Daten
 Alle Daten bleiben lokal auf dem Gerät (IndexedDB). Unter **Mehr → Datensicherung** lassen sie sich als JSON-Datei exportieren (z. B. nach iCloud Drive) und wiederherstellen. Sichere regelmässig: Löschst du die App oder die Safari-Daten, entfernt iOS alles.
 
