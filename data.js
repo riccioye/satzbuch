@@ -133,7 +133,9 @@ window.SB_DATA = (function () {
     D('tg_legpress', 'Technogym', 'Leg Press', '', 'beinpresse', 1),
     D('g80_a10', 'Gym80', 'Beinpresse', 'A1.0', 'beinpresse', 0),
     D('tg_legcurl', 'Technogym', 'Leg Curl', '', 'beinbeuger_sitz', 1),
-    D('g80_a4', 'Gym80', 'Beinbeuger', 'A4', 'beinbeuger_sitz', 0)
+    D('g80_a4', 'Gym80', 'Beinbeuger', 'A4', 'beinbeuger_sitz', 0),
+    D('g80_seitheben', 'Gym80', 'Seitheben', '', 'seitheben_ma', 0),
+    D('g80_armcurl', 'Gym80', 'Bizepscurl', '', 'bizeps_ma', 0)
   ];
 
   const P = (exId, varId, sets, rmin, rmax) => ({ exId, varId: varId || 'std', sets, rmin, rmax });
@@ -141,7 +143,7 @@ window.SB_DATA = (function () {
   // Seitheben erst nach der Schulterpresse, Arme und Beinisolation am Schluss).
   const SAMPLE = {
     name: 'Mein Plan',
-    planV: 2,
+    planV: 3,
     days: [
       { name: 'Ganzkörper', items: [
         P('beinpresse', 'tg_legpress', 3, 8, 12),
@@ -150,9 +152,9 @@ window.SB_DATA = (function () {
         P('schulterpresse_ma', 'tg_shoulderpress', 3, 8, 12),
         P('rudern_ma', 'tg_lowrow', 3, 8, 12),
         P('butterfly_ma', 'tg_pectoral', 2, 10, 15),
-        P('seitheben_kz_einarmig', null, 3, 12, 15),
+        P('seitheben_ma', 'g80_seitheben', 3, 12, 15),
         P('reverse_fly_ma', 'tg_reversefly', 2, 12, 15),
-        P('bizeps_ma', null, 3, 10, 12),
+        P('bizeps_ma', 'g80_armcurl', 3, 10, 12),
         P('trizeps_kz_seil', null, 3, 10, 12),
         P('beinstrecker', 'tg_legextension', 2, 10, 15),
         P('beinbeuger_sitz', 'tg_legcurl', 2, 10, 15)] }

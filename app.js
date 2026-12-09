@@ -3,7 +3,7 @@
 'use strict';
 {
 const { GROUPS, EQUIP, EX, DEV, SAMPLE, PHOTO } = window.SB_DATA;
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const DAY = 864e5;
 
 /* ---------- Hilfsfunktionen ---------- */
@@ -86,9 +86,16 @@ function migrate(d) {
   for (const k of ['cex', 'cdev', 'plans', 'sessions']) d[k] = Array.isArray(d[k]) ? d[k] : [];
   d.sessions.sort((a, b) => a.start - b.start);
   // Einmalig: alte Beispielpläne entfernen und den persönlichen Plan anlegen (Verlauf bleibt unverändert)
-  if (pv < SAMPLE.planV) {
+  if (pv < 2) {
     d.plans = d.plans.filter(p => p.name !== 'Beispielplan');
     if (!d.plans.some(p => p.name === SAMPLE.name)) d.plans.unshift(samplePlan());
+    d.planV = SAMPLE.planV;
+  } else if (pv < 3) {
+    // v3: Seitheben und Bizepscurl an den Gym80-Maschinen
+    for (const p of d.plans.filter(p => p.name === SAMPLE.name)) for (const day of p.days) for (const it of day.items) {
+      if (it.exId === 'seitheben_kz_einarmig') { it.exId = 'seitheben_ma'; it.varId = 'g80_seitheben'; }
+      else if (it.exId === 'bizeps_ma' && it.varId === 'std') it.varId = 'g80_armcurl';
+    }
     d.planV = SAMPLE.planV;
   }
   return d;
@@ -118,7 +125,7 @@ function getDev(id) {
 const allDev = () => [...DEV.map(d => getDev(d.id)), ...D.cdev.filter(d => !d.del)];
 const devsOf = exId => allDev().filter(d => d.ex === exId);
 const varIds = exId => { const v = devsOf(exId).map(d => d.id); return v.length ? v : ['std']; };
-const devLabel = d => !d ? 'Standard' : d.brand === 'Gym80' ? 'Gym80 ' + d.number : [d.brand, d.name].filter(Boolean).join(' ') + (d.number ? ' · Nr. ' + d.number : '');
+const devLabel = d => !d ? 'Standard' : d.brand === 'Gym80' ? 'Gym80 ' + (d.number || d.name) : [d.brand, d.name].filter(Boolean).join(' ') + (d.number ? ' · Nr. ' + d.number : '');
 const varLabel = id => id === 'std' ? 'Standard' : devLabel(getDev(id));
 const hypAvail = varId => !!(getDev(varId) || {}).hyp;
 const perHand = e => !!e && e.eq === 'kh' && e.ph !== false;
@@ -305,7 +312,7 @@ function filterEx(q, g, e) {
 }
 function exRow(x, act) {
   const ds = devsOf(x.id);
-  const dv = ds.length ? ds.map(d => d.brand === 'Gym80' ? 'Gym80 ' + d.number : d.brand).join(' · ') : EQUIP[x.eq];
+  const dv = ds.length ? ds.map(d => d.brand === 'Gym80' ? 'Gym80 ' + (d.number || '') : d.brand).join(' · ') : EQUIP[x.eq];
   return `<button class="li" data-a="${act}" data-id="${x.id}">${thumb(x.id)}<div class="tx"><div class="t1">${esc(x.n)}</div><div class="t2">${esc(GROUPS[x.g] || '')} · ${esc(dv)}</div></div>${ico('chev', 'ico chev')}</button>`;
 }
 function filterBar(st, prefix) {
@@ -364,7 +371,7 @@ VIEWS.exercise = ({ id }) => {
 };
 function devRow(d) {
   const x = getEx(d.ex);
-  return `<button class="li" data-a="devEdit" data-id="${d.id}"><div class="tx"><div class="t1">${d.brand === 'Gym80' ? `Gym80 <span class="badge num">${esc(d.number)}</span> ${esc(d.name)}` : esc([d.brand, d.name].filter(Boolean).join(' ')) + (d.number ? ` <span class="badge num">${esc(d.number)}</span>` : '')}</div><div class="t2">${esc(x ? x.n : 'keiner Übung zugeordnet')}${d.note ? ' · ' + esc(d.note) : ''}${d.hyp ? ' · Hypertrophie-Modus' : ''}</div></div>${ico('chev', 'ico chev')}</button>`;
+  return `<button class="li" data-a="devEdit" data-id="${d.id}"><div class="tx"><div class="t1">${d.brand === 'Gym80' ? `Gym80 ${d.number ? `<span class="badge num">${esc(d.number)}</span> ` : ''}${esc(d.name)}${d.number ? '' : ' <span class="xs mut">(Nummer fehlt)</span>'}` : esc([d.brand, d.name].filter(Boolean).join(' ')) + (d.number ? ` <span class="badge num">${esc(d.number)}</span>` : '')}</div><div class="t2">${esc(x ? x.n : 'keiner Übung zugeordnet')}${d.note ? ' · ' + esc(d.note) : ''}${d.hyp ? ' · Hypertrophie-Modus' : ''}</div></div>${ico('chev', 'ico chev')}</button>`;
 }
 VIEWS.devices = () => {
   const ds = allDev().sort((a, b) => (a.brand || '').localeCompare(b.brand || '') || (getEx(a.ex)?.n || '').localeCompare(getEx(b.ex)?.n || ''));
@@ -589,7 +596,7 @@ function drawWork() {
   <div class="wmedia${m && !m.own ? ' anim' : ''}" data-a="details">${imgs}${topbar}<div class="wcap">${m ? `<span class="badge">${esc(m.short || m.label)}</span>` : ''}</div></div>
   <div class="wpanel">
     <div class="wname"><h2>${esc(e.n)}</h2><span class="pos">${a.idx + 1} / ${a.items.length}</span><button class="iconbtn sf" style="width:40px;height:40px" data-a="details" aria-label="Details">${ico('info')}</button></div>
-    ${vids.length > 1 ? `<div class="vars" role="group" aria-label="Gerät wählen">${vids.map(v => { const d = getDev(v); return `<button class="vbtn" data-a="switchVar" data-v="${v}" aria-pressed="${v === it.varId}">${d && d.brand === 'Gym80' ? `Gym80 <span class="badge num">${esc(d.number)}</span>` : esc(devLabel(d))}${v !== it.varId && v !== vids[0] ? '' : ''}</button>`; }).join('')}</div>` : (it.varId !== 'std' ? `<div class="xs mut" style="margin-top:4px">${esc(varLabel(it.varId))}</div>` : '')}
+    ${vids.length > 1 ? `<div class="vars" role="group" aria-label="Gerät wählen">${vids.map(v => { const d = getDev(v); return `<button class="vbtn" data-a="switchVar" data-v="${v}" aria-pressed="${v === it.varId}">${d && d.brand === 'Gym80' && d.number ? `Gym80 <span class="badge num">${esc(d.number)}</span>` : esc(devLabel(d))}${v !== it.varId && v !== vids[0] ? '' : ''}</button>`; }).join('')}</div>` : (it.varId !== 'std' ? `<div class="xs mut" style="margin-top:4px">${esc(varLabel(it.varId))}</div>` : '')}
     ${last}
     <div class="wsets" aria-label="Sätze">${chips}</div>
     <div class="ed">
