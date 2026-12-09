@@ -24,7 +24,10 @@
 }
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--ink)}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+/* Jede Seite füllt mindestens den ganzen Bildschirm: iOS rechnet dann bei kurzen und langen Seiten gleich, die Tab-Leiste bleibt unten */
+html{min-height:100%}
+body{min-height:100vh;min-height:100lvh}
 body{font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%;font-variant-numeric:tabular-nums}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -36,11 +39,11 @@ h3{font-size:17px;font-weight:650}
 .nowrap{white-space:nowrap}
 
 /* App-Gerüst */
-#app{min-height:100%;padding:calc(var(--st) + 8px) calc(var(--sr) + 16px) calc(var(--tabh) + var(--sb) + 24px) calc(var(--sl) + 16px);max-width:760px;margin:0 auto}
+#app{min-height:100vh;min-height:100lvh;padding:calc(var(--st) + 8px) calc(var(--sr) + 16px) calc(var(--tabh) + var(--sb) + 24px) calc(var(--sl) + 16px);max-width:760px;margin:0 auto}
 .top{display:flex;align-items:center;gap:8px;min-height:48px;margin-bottom:8px}
 .top h1{flex:1}
 .top .ttl{flex:1;font-size:17px;font-weight:650;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(5,1fr);background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:saturate(1.6) blur(18px);-webkit-backdrop-filter:saturate(1.6) blur(18px);border-top:1px solid var(--line);padding:0 var(--sr) var(--sb) var(--sl)}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;transform:translateZ(0);display:grid;grid-template-columns:repeat(5,1fr);background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:saturate(1.6) blur(18px);-webkit-backdrop-filter:saturate(1.6) blur(18px);border-top:1px solid var(--line);padding:0 var(--sr) var(--sb) var(--sl)}
 .tabs button{border:0;background:none;height:var(--tabh);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:600;color:var(--mut)}
 .tabs button svg{width:25px;height:25px}
 .tabs button[aria-current=page]{color:var(--acc)}
@@ -412,3 +415,19 @@ input[type=date].inp{font-size:15px;padding:0 8px;-webkit-appearance:none;appear
 .wt-v{display:flex;align-items:baseline;gap:8px;font-size:34px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
 .wt-v small{font-size:16px;font-weight:650;color:var(--mut)}
 .wt-v span{margin-left:auto;letter-spacing:0}
+
+/* Gliederung: Segment-Umschalter, Einstellungen */
+.segc{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--sf2);border-radius:12px;padding:3px;gap:3px}
+.segc button{border:0;background:none;border-radius:9px;min-height:38px;font-size:14.5px;font-weight:600;color:var(--mut)}
+.segc button[aria-selected=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.sset{margin-top:24px}
+.sset>h2{font-size:13px;font-weight:650;color:var(--mut);margin:0 4px 8px;letter-spacing:0}
+.sset hr{border:0;border-top:1px solid var(--line);margin:2px 0;width:100%}
+.li-d{padding:0 14px}
+.li-d+.li-d{border-top:1px solid var(--line)}
+.li-d summary{min-height:52px;display:flex;align-items:center;justify-content:space-between;font-weight:600;cursor:pointer;list-style:none}
+.li-d summary::-webkit-details-marker{display:none}
+.li-d summary::after{content:"›";font-size:22px;color:var(--mut);transition:transform .2s}
+.li-d[open] summary::after{transform:rotate(90deg)}
+.li-d[open]{padding-bottom:14px}
+@media (max-width:360px){.tabs button span{font-size:9.5px;letter-spacing:-.01em}}

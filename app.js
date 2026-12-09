@@ -3,7 +3,7 @@
 'use strict';
 {
 const { GROUPS, EQUIP, EX, DEV, SAMPLE, PHOTO } = window.SB_DATA;
-const VERSION = '1.9.0';
+const VERSION = '2.0.0';
 const DAY = 864e5;
 
 /* ---------- Hilfsfunktionen ---------- */
@@ -31,7 +31,7 @@ const ICO = {
   hist: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   dash: '<path d="M5 20v-7M12 20V5M19 20v-10"/>',
   lib: '<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/>',
-  more: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  more: '<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>',
   back: '<path d="M15 5l-7 7 7 7"/>', chev: '<path d="m9 6 6 6-6 6"/>', plus: '<path d="M12 5v14M5 12h14"/>',
   up: '<path d="m6 15 6-6 6 6"/>', down: '<path d="m6 9 6 6 6-6"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>',
   list: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>', min: '<path d="m6 9 6 6 6-6"/>',
@@ -75,7 +75,7 @@ function samplePlan() {
   return { id: uid(), name: SAMPLE.name, days: SAMPLE.days.map(d => ({ id: uid(), name: d.name, items: d.items.map(i => ({ id: uid(), ...i })) })) };
 }
 function fresh() {
-  return { v: 1, created: Date.now(), settings: { hyp: 20, step: { ma: 2.5, kz: 1.25, kh: 1, lh: 2.5, kg: 1 }, weekGoal: 3, sound: true }, exo: {}, setup: {}, cex: [], devo: {}, cdev: [], plans: [samplePlan()], planV: SAMPLE.planV, sessions: [], weights: [], active: null, lastExport: null };
+  return { v: 1, created: Date.now(), settings: { hyp: 20, step: { ma: 2.5, kz: 1.25, kh: 1, lh: 2.5, kg: 1 }, weekGoal: 3, sound: true, theme: 'auto' }, exo: {}, setup: {}, cex: [], devo: {}, cdev: [], plans: [samplePlan()], planV: SAMPLE.planV, sessions: [], weights: [], active: null, lastExport: null };
 }
 function migrate(d) {
   const pv = (d && d.planV) || 1;
@@ -249,7 +249,7 @@ function drawSheet() {
   if (full && $('#pkList')) $('#pkList').scrollTop = pst;
 }
 
-const TABS = [['training', 'Training', 'train'], ['verlauf', 'Verlauf', 'hist'], ['dashboard', 'Dashboard', 'dash'], ['uebungen', 'Übungen', 'lib'], ['mehr', 'Mehr', 'more']];
+const TABS = [['training', 'Training', 'train'], ['verlauf', 'Verlauf', 'hist'], ['dashboard', 'Dashboard', 'dash'], ['uebungen', 'Übungen', 'lib'], ['mehr', 'Einstellungen', 'more']];
 function nav(view, params = {}) { U.stack.push({ view, params }); render(); window.scrollTo(0, 0); }
 function back() { U.stack.pop(); render(); }
 function setTab(t) { U.tab = t; U.stack = []; render(); window.scrollTo(0, 0); }
@@ -441,23 +441,25 @@ VIEWS.exEdit = ({ id }) => {
   </form>` };
 };
 
-VIEWS.weights = () => {
-  const ws = D.weights.slice().reverse();
-  return { title: 'Körpergewicht', right: `<button class="btn ghost" data-a="weigh">${ico('plus')}</button>`,
-    html: ws.length ? `<div class="list">${ws.map((w, i) => { const prev = ws[i + 1], d = prev ? r2(w.kg - prev.kg) : null, s = w.sid && D.sessions.find(x => x.id === w.sid);
-      return `<button class="li" data-a="weighEdit" data-id="${w.id}"><div class="tx"><div class="t1">${fmtN(w.kg, 1)} kg ${d != null && d !== 0 ? `<span class="xs mut">${d > 0 ? '+' : ''}${fmtN(d, 1)}</span>` : ''}</div><div class="t2 one">${fmtDay(w.t)} · ${fmtTime(w.t)}${s ? ' · nach «' + esc(s.name) + '»' : ''}</div></div>${ico('chev', 'ico chev')}</button>`; }).join('')}</div>`
-      : `<div class="card empty">Noch keine Einträge.</div>` };
-};
-
 /* ---------- Verlauf ---------- */
 VIEWS.verlauf = () => {
-  if (!D.sessions.length) return { title: 'Verlauf', html: `<div class="card empty">Noch keine abgeschlossenen Trainings.</div>` };
-  let h = '', mon = '';
+  const seg = U.hist === 'w' ? 'w' : 't';
+  let h = `<div class="segc" role="tablist"><button role="tab" data-a="histSeg" data-v="t" aria-selected="${seg === 't'}">Trainings</button><button role="tab" data-a="histSeg" data-v="w" aria-selected="${seg === 'w'}">Körpergewicht</button></div>`;
+  if (seg === 'w') {
+    const ws = D.weights.slice().reverse();
+    h += `<button class="btn blk lg" style="margin-top:14px" data-a="weigh">${ico('plus')} Gewicht eintragen</button>`;
+    h += ws.length ? `<div class="list sec">${ws.map((w, i) => { const prev = ws[i + 1], d = prev ? r2(w.kg - prev.kg) : null, ss = w.sid && D.sessions.find(x => x.id === w.sid);
+      return `<button class="li" data-a="weighEdit" data-id="${w.id}"><div class="tx"><div class="t1">${fmtN(w.kg, 1)} kg ${d != null && d !== 0 ? `<span class="xs mut">${d > 0 ? '+' : ''}${fmtN(d, 1)}</span>` : ''}</div><div class="t2 one">${fmtDay(w.t)} · ${fmtTime(w.t)}${ss ? ' · nach «' + esc(ss.name) + '»' : ''}</div></div>${ico('chev', 'ico chev')}</button>`; }).join('')}</div>`
+      : `<div class="card empty sec">Noch keine Einträge. Nach dem Training erscheint auf der Seite «Training» eine Karte zum Eintragen.</div>`;
+    return { title: 'Verlauf', html: h };
+  }
+  if (!D.sessions.length) return { title: 'Verlauf', html: h + `<div class="card empty sec">Noch keine abgeschlossenen Trainings.</div>` };
+  let mon = '';
   for (const s of D.sessions.slice().reverse()) {
     const m = new Date(s.start).toLocaleDateString('de-CH', { month: 'long', year: 'numeric' });
     if (m !== mon) { h += (mon ? '</div>' : '') + `<h3 class="sec" style="margin:22px 2px 8px">${m}</h3><div class="list">`; mon = m; }
-    const n = s.items.reduce((a, i) => a + i.sets.length, 0);
-    h += `<button class="li" data-a="sessOpen" data-id="${s.id}"><div class="tx"><div class="t1">${esc(s.name)}</div><div class="t2">${fmtDay(s.start)} · ${fmtTime(s.start)}–${fmtTime(s.end)}</div><div class="t2"><span class="nowrap">${fmtDur(s.dur)}</span> · <span class="nowrap">${n} ${n === 1 ? 'Satz' : 'Sätze'}</span></div></div>${ico('chev', 'ico chev')}</button>`;
+    const n = s.items.reduce((a, i) => a + i.sets.length, 0), w = wOf(s.id);
+    h += `<button class="li" data-a="sessOpen" data-id="${s.id}"><div class="tx"><div class="t1">${esc(s.name)}</div><div class="t2">${fmtDay(s.start)} · ${fmtTime(s.start)}–${fmtTime(s.end)}</div><div class="t2"><span class="nowrap">${fmtDur(s.dur)}</span> · <span class="nowrap">${n} ${n === 1 ? 'Satz' : 'Sätze'}</span>${w ? ` · <span class="nowrap">${fmtN(w.kg, 1)} kg</span>` : ''}</div></div>${ico('chev', 'ico chev')}</button>`;
   }
   return { title: 'Verlauf', html: h + '</div>' };
 };
@@ -499,7 +501,7 @@ VIEWS.dashboard = () => {
   // Wochenziel
   const wk = weekStats();
   h += `<section class="wgoal"><div class="wg-top"><div><span class="hero-k">Wochenziel</span><div class="wg-v">${wk.now}<span> / ${wk.goal} diese Woche</span></div></div>
-    <div class="mini sm-mini"><button data-a="goalAdj" data-n="-1" aria-label="Wochenziel senken" ${wk.goal <= 1 ? 'disabled' : ''}>−</button><b>${wk.goal}</b><button data-a="goalAdj" data-n="1" aria-label="Wochenziel erhöhen" ${wk.goal >= 7 ? 'disabled' : ''}>+</button></div></div>
+</div>
     <div class="wg-dots" aria-hidden="true">${Array.from({ length: Math.max(wk.goal, wk.now) }, (_, i) => `<i class="${i < wk.now ? 'on' : ''}"></i>`).join('')}</div>
     <div class="wg-foot"><span><b>${wk.streak}</b> ${wk.streak === 1 ? 'Woche' : 'Wochen'} in Folge erreicht</span><span class="wg-weeks" aria-label="Letzte 8 Wochen">${wk.last.map(x => `<i class="${x.n >= wk.goal ? 'ok' : x.n ? 'part' : ''}" title="Woche ab ${fmtDate(x.ws, false)}: ${x.n}"></i>`).join('')}</span></div></section>`;
   // Kopfbereich
@@ -516,13 +518,13 @@ VIEWS.dashboard = () => {
   {
     const wts = D.weights.filter(w => w.t >= r.from && w.t <= r.to), lw = D.weights[D.weights.length - 1];
     let wb = '';
-    if (!lw) wb = `<p class="sm mut" style="margin:4px 0 0">Noch keine Einträge. Nach dem Training wiegen und hier oder auf der Seite «Training» eintragen.</p>`;
+    if (!lw) wb = `<p class="sm mut" style="margin:4px 0 0">Noch keine Einträge. Nach dem Training erscheint auf der Seite «Training» eine Karte zum Eintragen.</p>`;
     else {
       const ch = wts.length >= 2 ? r2(wts[wts.length - 1].kg - wts[0].kg) : null;
       wb = `<div class="wt-v">${fmtN(lw.kg, 1)}<small> kg</small><span class="xs mut">${fmtDay(lw.t)}</span></div>${ch != null ? `<div class="sm" style="margin-top:2px"><b>${ch > 0 ? '+' : ''}${fmtN(ch, 1)} kg</b> <span class="mut">seit ${fmtDate(wts[0].t, false)} (${wts.length} Messungen)</span></div>` : ''}`;
       if (wts.length >= 2) { U.charts.wt = { pts: wts.map(w => ({ t: w.t, v: w.kg })) }; wb += `<div class="fig" data-ch="wt" style="height:150px;margin-top:8px"></div>`; }
     }
-    h += `<section class="sec card"><div class="sh"><h3>Körpergewicht</h3><button class="btn ghost" style="min-height:36px" data-a="weigh">${ico('plus')} Eintragen</button></div>${wb}${lw ? `<button class="btn ghost blk" style="margin-top:6px;min-height:40px" data-a="weights">Alle Einträge</button>` : ''}</section>`;
+    h += `<section class="sec card"><div class="sh"><h3>Körpergewicht</h3>${lw ? `<button class="btn ghost" style="min-height:36px" data-a="weights">Alle Einträge</button>` : ''}</div>${wb}</section>`;
   }
   if (!ses.length) return { title: 'Dashboard', html: h + `<div class="card empty sec">Im gewählten Zeitraum gibt es noch keine Trainings.<br>Starte ein Training unter «Training».</div>` };
   // Trainingskalender (Heatmap)
@@ -584,35 +586,37 @@ VIEWS.dashboard = () => {
 
 /* ---------- Mehr / Einstellungen ---------- */
 VIEWS.mehr = () => {
-  const s = D.settings;
+  const s = D.settings, th = s.theme || 'auto';
   const le = D.lastExport ? fmtDay(D.lastExport) : 'noch nie';
-  return { title: 'Mehr', html: `
-  <div class="sec" style="margin-top:4px"><h2>Hypertrophie-Modus</h2><div class="card stack">
-    <label class="field"><span>Zuschlag in der exzentrischen Phase (Zurückführen), in %</span><input class="inp" inputmode="decimal" data-c="hypPct" value="${s.hyp}"></label>
-    <p class="note" style="margin:0">Beispiel: 50 kg Basisgewicht · ${fmtN(ecc(50, s.hyp))} kg beim Zurückführen. Die App dokumentiert die Einstellung pro Satz – sie steuert das Gerät nicht. Welche Geräte den Modus haben, legst du unter «Geräte» fest.</p>
-  </div></div>
-  <div class="sec"><h2>Training</h2><div class="card stack">
-    <div class="row"><div class="grow"><b>Wochenziel</b><div class="sm mut">Trainings pro Woche</div></div><div class="mini sm-mini" style="width:136px"><button data-a="goalAdj" data-n="-1" aria-label="Wochenziel senken">−</button><b>${s.weekGoal || 3}</b><button data-a="goalAdj" data-n="1" aria-label="Wochenziel erhöhen">+</button></div></div>
-    <label class="tog acc"><input type="checkbox" data-c="sound" ${s.sound ? 'checked' : ''}> Signalton am Ende der Pause</label>
-    <p class="note" style="margin:0">Die Pausendauer stellst du pro Übung im Plan ein (Standard: 2:30 bei grossen Übungen, 1:30 bei Isolationsübungen). Ist das iPhone gesperrt, läuft die Pause weiter; der Ton kommt nur bei geöffneter App.</p>
-  </div></div>
-  <div class="sec"><h2>Gewichtsschritte (+/−)</h2><div class="card"><div class="kpis">${Object.entries(EQUIP).map(([k, l]) => `<label class="field"><span>${l}</span><input class="inp" inputmode="decimal" data-c="step" data-k="${k}" value="${s.step[k]}"></label>`).join('')}</div></div></div>
-  <div class="sec"><h2>Bibliothek</h2><div class="list"><button class="li" data-a="weights"><div class="tx"><div class="t1">Körpergewicht</div><div class="t2">Alle Einträge ansehen und bearbeiten</div></div>${ico('chev', 'ico chev')}</button><button class="li" data-a="devices"><div class="tx"><div class="t1">Geräte verwalten</div><div class="t2">Nummern, Standorte, Hypertrophie-Modus, Alternativen</div></div>${ico('chev', 'ico chev')}</button><button class="li" data-a="exNew"><div class="tx"><div class="t1">Eigene Übung hinzufügen</div></div>${ico('chev', 'ico chev')}</button></div></div>
-  <div class="sec"><h2>Datensicherung</h2><div class="card stack">
-    <p style="margin:0">Alle Daten liegen nur auf diesem iPhone. Wenn du die App löschst oder die Safari-Daten zurücksetzt, gehen sie verloren. Sichere deshalb regelmässig, z. B. in «Dateien» oder iCloud Drive.</p>
-    <p class="sm mut" style="margin:0">Letzte Sicherung: ${le} · ${D.sessions.length} Trainings gespeichert</p>
+  return { title: 'Einstellungen', html: `
+  <section class="sset"><h2>Erscheinungsbild</h2><div class="card">
+    <div class="segc" role="radiogroup" aria-label="Erscheinungsbild">${[['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']].map(([k, l]) => `<button role="radio" data-a="theme" data-v="${k}" aria-checked="${th === k}" aria-selected="${th === k}">${l}</button>`).join('')}</div>
+    <p class="note" style="margin:8px 0 0">«Automatisch» folgt der Einstellung deines iPhones.</p></div></section>
+  <section class="sset"><h2>Training</h2><div class="card stack">
+    <div class="row"><div class="grow"><b>Wochenziel</b><div class="sm mut">Trainings pro Woche</div></div><div class="mini sm-mini" style="width:136px"><button data-a="goalAdj" data-n="-1" aria-label="Wochenziel senken" ${(s.weekGoal || 3) <= 1 ? 'disabled' : ''}>−</button><b>${s.weekGoal || 3}</b><button data-a="goalAdj" data-n="1" aria-label="Wochenziel erhöhen" ${(s.weekGoal || 3) >= 7 ? 'disabled' : ''}>+</button></div></div>
+    <hr><label class="tog acc"><input type="checkbox" data-c="sound" ${s.sound ? 'checked' : ''}> Signalton am Ende der Pause</label>
+    <p class="note" style="margin:0">Die Pausendauer stellst du pro Übung im Plan ein (Standard 2:30 bei grossen, 1:30 bei Isolationsübungen). Bei gesperrtem iPhone läuft die Pause weiter, der Ton kommt nur bei geöffneter App.</p>
+    <hr><label class="field"><span>Hypertrophie-Zuschlag beim Zurückführen (%)</span><input class="inp" inputmode="decimal" data-c="hypPct" value="${s.hyp}"></label>
+    <p class="note" style="margin:0">Beispiel: 50 kg Basisgewicht · ${fmtN(ecc(50, s.hyp))} kg beim Zurückführen. Die App dokumentiert die Einstellung, sie steuert das Gerät nicht. Welche Geräte den Modus haben, legst du unter Übungen → Geräte fest.</p>
+    <hr><b>Gewichtsschritte für − / +</b><div class="kpis" style="margin-top:0">${Object.entries(EQUIP).map(([k, l]) => `<label class="field"><span>${l}</span><input class="inp" inputmode="decimal" data-c="step" data-k="${k}" value="${s.step[k]}"></label>`).join('')}</div>
+  </div></section>
+  <section class="sset"><h2>Daten</h2><div class="card stack">
+    <p style="margin:0">Alle Daten liegen nur auf diesem iPhone. Wenn du die App vom Home-Bildschirm löschst, gehen sie verloren. Sichere deshalb regelmässig, z. B. in «Dateien» oder iCloud Drive.</p>
+    <p class="sm mut" style="margin:0">Letzte Sicherung: ${le} · ${D.sessions.length} Trainings · ${D.weights.length} Gewichtseinträge</p>
     <button class="btn pri blk lg" data-a="export">Daten exportieren</button>
     <label class="btn blk lg">Sicherung wiederherstellen<input type="file" accept="application/json,.json" hidden data-c="import"></label>
+    <button class="btn blk" data-a="update">Nach Updates suchen</button>
     <p class="xs mut" id="persist" style="margin:0"></p>
-  </div></div>
-  <div class="sec"><h2>Methodik</h2><div class="card stack sm">
-    <p style="margin:0"><b>e1RM (geschätzte Maximalkraft)</b> nach Epley: Gewicht × (1 + Wiederholungen / 30). Angewendet nur auf Sätze mit Gewicht über 0 kg und 1–12 Wiederholungen; bei 1 Wiederholung gilt das Gewicht selbst. Sätze mit mehr als 12 Wiederholungen fliessen nicht in die Kraftschätzung ein.</p>
-    <p style="margin:0"><b>Kraftentwicklung</b>: Verglichen wird der beste gültige Satz der ersten und der letzten vergleichbaren Einheit im Zeitraum. Vergleichbar heisst: dieselbe Übung, dasselbe Gerät und derselbe Modus (Normal bzw. Hypertrophie mit identischem Zuschlag). Bei Hypertrophie-Sätzen rechnet die App mit dem Basisgewicht. Weniger als zwei vergleichbare Einheiten: «Noch zu wenig Daten». Es gibt bewusst keinen Durchschnitt über verschiedene Übungen.</p>
-    <p style="margin:0"><b>Kurzhanteln</b>: Das Gewicht wird pro Hantel erfasst.</p>
-  </div></div>
-  <div class="sec"><h2>Auf dem iPhone installieren</h2><div class="card sm"><p style="margin:0">In Safari öffnen → Teilen-Symbol → «Zum Home-Bildschirm» → «Hinzufügen». Danach startet Fittrack im Vollbild und funktioniert ohne Internet.</p></div></div>
-  <div class="sec"><h2>Bildnachweis</h2><div class="card sm"><p style="margin:0">Übungsfotos: <a href="https://github.com/yuhonas/free-exercise-db" style="color:var(--acc)">Free Exercise DB</a>, gemeinfrei (Unlicense). Die Fotos zeigen die Bewegung allgemein und nicht die Geräte deines Gyms; das ist bei jedem Foto vermerkt. Eigene Fotos kannst du pro Übung oder pro Gerät hinzufügen.</p></div></div>
-  <div class="sec stack"><button class="btn blk ghost dng" data-a="wipe">Alle Daten löschen</button><button class="btn blk" data-a="update">Nach Updates suchen</button><p class="xs mut" style="text-align:center">Fittrack ${VERSION}</p></div>` };
+  </div></section>
+  <section class="sset"><h2>Info</h2><div class="list">
+    <details class="li-d"><summary>So rechnet die App</summary><div class="sm stack">
+      <p style="margin:0"><b>e1RM (geschätzte Maximalkraft)</b> nach Epley: Gewicht × (1 + Wiederholungen / 30). Nur für Sätze mit Gewicht über 0 kg und 1–12 Wiederholungen; bei 1 Wiederholung gilt das Gewicht selbst.</p>
+      <p style="margin:0"><b>Kraftentwicklung</b>: bester gültiger Satz der ersten und der letzten vergleichbaren Einheit im Zeitraum – gleiche Übung, gleiches Gerät, gleicher Modus (inkl. Hypertrophie-Zuschlag). Bei Hypertrophie zählt das Basisgewicht. Weniger als zwei Einheiten: «Noch zu wenig Daten». Kein Durchschnitt über verschiedene Übungen.</p>
+      <p style="margin:0"><b>Kurzhanteln</b>: Gewicht pro Hantel. <b>Volumen</b>: Basisgewicht × Wiederholungen aller Sätze.</p></div></details>
+    <details class="li-d"><summary>Auf dem iPhone installieren</summary><p class="sm" style="margin:0">In Safari öffnen → Teilen-Symbol → «Zum Home-Bildschirm» → «Hinzufügen». Danach startet Fittrack im Vollbild und funktioniert ohne Internet.</p></details>
+    <details class="li-d"><summary>Bildnachweis</summary><p class="sm" style="margin:0">Übungsfotos: <a href="https://github.com/yuhonas/free-exercise-db" style="color:var(--acc)">Free Exercise DB</a>, gemeinfrei (Unlicense). Die Fotos zeigen die Bewegung allgemein, nicht die Geräte deines Gyms. Eigene Fotos kannst du pro Übung oder Gerät hinzufügen.</p></details>
+  </div><p class="xs mut" style="text-align:center;margin-top:10px">Fittrack ${VERSION}</p></section>
+  <section class="sset"><button class="btn blk ghost dng" data-a="wipe">Alle Daten löschen</button></section>` };
 };
 
 /* ---------- Laufendes Training ---------- */
@@ -969,7 +973,7 @@ async function importData(file) {
     const o = JSON.parse(await file.text());
     if (!['fittrack', 'satzbuch'].includes(o.app) || !o.data || !Array.isArray(o.data.sessions)) throw new Error('Keine Fittrack-Sicherung');
     if (!await ask('Sicherung wiederherstellen?', `${o.data.sessions.length} Trainings und ${(o.data.plans || []).length} Pläne vom ${esc(fmtDay(Date.parse(o.exported) || Date.now()))}. Die aktuellen Daten auf diesem Gerät werden ersetzt.`, 'Wiederherstellen', true)) return;
-    D = migrate(o.data); U.photos = o.photos || {};
+    D = migrate(o.data); U.photos = o.photos || {}; applyTheme();
     await save(); await savePhotos(); U.stack = []; render(); toast('Daten wiederhergestellt');
     if (D.active) openWork();
   } catch (e) { ask('Wiederherstellung fehlgeschlagen', esc(e.message), 'OK', false, ''); }
@@ -1023,7 +1027,7 @@ const A = {
       else toast('Fittrack ist aktuell (' + VERSION + ')');
     } catch (e) { toast('Update-Prüfung fehlgeschlagen'); }
   },
-  wipe: async () => { if (!await ask('Alle Daten löschen?', 'Pläne, Trainings, Geräte-Einstellungen und Fotos werden von diesem Gerät entfernt. Exportiere vorher eine Sicherung.', 'Endgültig löschen', true)) return; D = fresh(); U.photos = {}; await save(); await savePhotos(); U.stack = []; render(); },
+  wipe: async () => { if (!await ask('Alle Daten löschen?', 'Pläne, Trainings, Geräte-Einstellungen und Fotos werden von diesem Gerät entfernt. Exportiere vorher eine Sicherung.', 'Endgültig löschen', true)) return; D = fresh(); U.photos = {}; applyTheme(); await save(); await savePhotos(); U.stack = []; render(); },
   // Training
   workMin: closeWork, workList: () => openSheet(workSheetList), details: (d, el, ev) => { if (ev.target.closest('.wtop')) return; openSheet(workSheetDetails); },
   workAdd: () => pickExercise('Übung hinzufügen', addItem), workReplace: () => pickExercise('Übung ersetzen (nur diese Einheit)', replaceCur),
@@ -1036,7 +1040,9 @@ const A = {
   exPrev: () => { if (D.active.idx > 0) { D.active.idx--; save(); drawWork(); } },
   exNext: () => { if (D.active.idx < D.active.items.length - 1) { D.active.idx++; save(); drawWork(); } },
   noop: () => { },
-  weigh: d => weighSheet(null, d.sid), weighEdit: d => weighSheet(d.id), weights: () => nav('weights'),
+  weigh: d => weighSheet(null, d.sid), weighEdit: d => weighSheet(d.id), weights: () => { U.hist = 'w'; setTab('verlauf'); },
+  histSeg: d => { U.hist = d.v; render(); },
+  theme: d => { D.settings.theme = d.v; applyTheme(); save(); render(); },
   weighSkip: d => { const s = D.sessions.find(x => x.id === d.sid); if (s) s.noWeigh = true; save(); render(); },
   wDel: async d => { if (!await ask('Eintrag löschen?', '', 'Löschen', true)) return; D.weights = D.weights.filter(w => w.id !== d.id); await save(); closeSheet(); render(); },
   restAdj: d => { const a = D.active; if (!a.restEnd) return; a.restEnd += +d.n * 1000; if (a.restEnd > Date.now()) a.restAlerted = false; save(); restTick(); },
@@ -1162,11 +1168,22 @@ if (window.visualViewport) { visualViewport.addEventListener('resize', vv); visu
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && D) save(); else if (D && D.active) { for (const el of document.querySelectorAll('[data-tm]')) el.textContent = fmtClock(Date.now() - D.active.start); } });
 window.addEventListener('pagehide', () => { if (D) save(); });
 
+function applyTheme() {
+  const t = (D && D.settings.theme) || 'auto', root = document.documentElement;
+  if (t === 'auto') root.removeAttribute('data-theme'); else root.dataset.theme = t;
+  for (const m of document.querySelectorAll('meta[name=theme-color]')) {
+    if (!m.dataset.media) m.dataset.media = m.getAttribute('media') || '';
+    if (t === 'auto') m.setAttribute('media', m.dataset.media);
+    else { m.setAttribute('media', 'all'); m.setAttribute('content', t === 'dark' ? '#0c0d0f' : '#ffffff'); }
+  }
+  if (t === 'auto') { const ms = document.querySelectorAll('meta[name=theme-color]'); if (ms[0]) ms[0].setAttribute('content', '#ffffff'); if (ms[1]) ms[1].setAttribute('content', '#0c0d0f'); }
+}
 async function boot() {
   await KV.open();
   let d = null;
   try { d = await KV.get('data'); } catch (e) { }
   D = migrate(d || fresh());
+  applyTheme();
   if (!d) await save();
   try { U.photos = (await KV.get('photos')) || {}; } catch (e) { U.photos = {}; }
   render(); vv();
