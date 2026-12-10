@@ -3,7 +3,7 @@
 'use strict';
 {
 const { GROUPS, EQUIP, EX, DEV, SAMPLE, PHOTO } = window.SB_DATA;
-const VERSION = '2.3.0';
+const VERSION = '2.3.2';
 const DAY = 864e5;
 
 /* ---------- Hilfsfunktionen ---------- */
@@ -246,7 +246,7 @@ function avgGainCard(ses, r) {
     const avgP = rows.reduce((a, x) => a + x.pct, 0) / rows.length, avgK = rows.reduce((a, x) => a + x.kg, 0) / rows.length;
     const sg = v => (v > 0 ? '+' : '') + fmtN(v, Math.abs(v) < 10 ? 2 : 1);
     body = `<div class="gain-v"><div><b class="${avgP > 0.005 ? 'up' : avgP < -0.005 ? 'dn' : ''}">${sg(avgP)} %</b><span>Ø ${unit}</span></div><div><b>${sg(avgK)} kg</b><span>Ø e1RM ${unit}</span></div></div>
-      <p class="xs mut" style="margin:6px 0 10px">Mittelwert aus ${rows.length} ${rows.length === 1 ? 'Übung' : 'Übungen'} – jede zählt gleich, jeweils nur vergleichbare Sätze (gleiches Gerät, gleicher Modus).</p>
+      <p class="xs mut" style="margin:6px 0 10px">Mittelwert aus ${rows.length} ${rows.length === 1 ? 'Übung' : 'Übungen'}, jede zählt gleich. Verglichen werden nur Sätze am selben Gerät im selben Modus.</p>
       <div class="gain-list">${rows.sort((x, y) => y.pct - x.pct).map(x => `<button class="gain-row" data-a="exOpen" data-id="${x.p.exId}"><span class="tx"><span class="t1">${esc(exName(x.p.exId, x.p.n))}</span><span class="t2">${esc(varLabel(x.p.varId) || x.p.vn)}${x.p.h ? ' · H +' + x.p.p + ' %' : ''} · ${Math.round(x.days)} Tage</span></span><span class="gv ${x.pct > 0.005 ? 'up' : x.pct < -0.005 ? 'dn' : ''}">${sg(x.pct)} %<small>${sg(x.kg)} kg</small></span></button>`).join('')}</div>`;
   }
   return `<section class="sec card gain"><div class="sh"><h3>Ø Kraftzuwachs</h3><span class="xs mut">geschätzte Maximalkraft</span></div>${menu}${seg}${body}</section>`;
@@ -314,7 +314,7 @@ VIEWS.training = () => {
   let h = '';
   if (a) h += `<button class="live" data-a="openWork"><div class="grow"><div class="sm" style="opacity:.85;font-weight:600">Training läuft · ${esc(a.name)}</div><b data-tm>${fmtClock(Date.now() - a.start)}</b></div><span class="btn" style="background:rgba(255,255,255,.2);color:inherit">Fortsetzen</span></button>`;
   const wp = weighPending();
-  if (wp && !a) h += `<div class="weighcard"><div class="grow"><b>Gewicht nach dem Training</b><div class="sm mut">Für «${esc(wp.name)}» von ${fmtTime(wp.end)} Uhr – trag es ein, sobald du auf der Waage warst.</div></div><div class="wc-b"><button class="btn pri" data-a="weigh" data-sid="${wp.id}">Eintragen</button><button class="btn ghost" data-a="weighSkip" data-sid="${wp.id}">Heute nicht</button></div></div>`;
+  if (wp && !a) h += `<div class="weighcard"><div class="grow"><b>Gewicht nach dem Training</b><div class="sm mut">Für «${esc(wp.name)}» von ${fmtTime(wp.end)} Uhr. Trag es ein, sobald du auf der Waage warst.</div></div><div class="wc-b"><button class="btn pri" data-a="weigh" data-sid="${wp.id}">Eintragen</button><button class="btn ghost" data-a="weighSkip" data-sid="${wp.id}">Heute nicht</button></div></div>`;
   { const wk = weekStats(); h += `<button class="weekline" data-a="tab" data-t="dashboard"><span class="wg-dots" aria-hidden="true">${Array.from({ length: Math.max(wk.goal, wk.now) }, (_, i) => `<i class="${i < wk.now ? 'on' : ''}"></i>`).join('')}</span><span>Diese Woche <b>${wk.now} / ${wk.goal}</b> Trainings${wk.streak ? ` · ${wk.streak} ${wk.streak === 1 ? 'Woche' : 'Wochen'} in Folge` : ''}</span></button>`; }
   if (!D.plans.length) h += `<div class="card empty">Noch kein Plan. Erstelle einen Plan mit Trainingstagen wie «Oberkörper A».</div>`;
   for (const p of D.plans) {
@@ -414,7 +414,7 @@ VIEWS.exercise = ({ id }) => {
     <dl class="kv" style="margin-top:14px"><dt>Muskeln</dt><dd>${esc(x.m || '–')}</dd><dt>Englisch</dt><dd>${esc(x.en || '–')}</dd></dl>
     ${x.c ? `<p style="margin:12px 0 0">${esc(x.c)}</p>` : ''}</div>`;
   h += `<div class="sec"><div class="sh"><h2>Geräte</h2><button class="btn ghost" data-a="devNew" data-ex="${id}">${ico('plus')} Gerät</button></div>`;
-  h += ds.length ? `<div class="list">${ds.map(d => devRow(d)).join('')}</div><p class="note">Alternativen sind verknüpft. Im Training wechselst du mit einem Tipp; die Gewichtsverläufe bleiben pro Gerät getrennt.</p>` : `<p class="note">Kein bestimmtes Gerät verknüpft.</p>`;
+  h += ds.length ? `<div class="list">${ds.map(d => devRow(d)).join('')}</div><p class="note">Im Training wechselst du mit einem Tipp zwischen diesen Geräten. Jedes Gerät hat seinen eigenen Gewichtsverlauf.</p>` : `<p class="note">Kein bestimmtes Gerät verknüpft.</p>`;
   h += `</div>`;
   // Auswertung
   const pr = progressOf(D.sessions).filter(p => p.exId === id);
@@ -423,7 +423,7 @@ VIEWS.exercise = ({ id }) => {
   else {
     const sel = pr.find(p => p.k === U.exKey[id]) || pr.sort((a, b) => (b.ses.at(-1)?.t || 0) - (a.ses.at(-1)?.t || 0))[0];
     h += `<div class="chips" style="margin-bottom:8px">${pr.map(p => `<button class="chip" data-a="exKey" data-ex="${id}" data-k="${esc(p.k)}" aria-pressed="${p.k === sel.k}">${esc(varLabel(p.varId))} · ${p.h ? 'H +' + p.p + ' %' : 'Normal'}</button>`).join('')}</div>`;
-    if (sel.ses.length >= 2) { U.charts['ex'] = { pts: sel.ses.map(s => ({ t: s.t, v: s.e })), unit: 'kg' }; h += `<div class="card"><div class="xs mut" style="font-weight:600">Geschätzte Maximalkraft (e1RM, Epley) je Einheit${sel.h ? ' · Basisgewicht' : ''}</div><div class="fig" data-ch="ex"></div></div>`; }
+    if (sel.ses.length >= 2) { U.charts['ex'] = { pts: sel.ses.map(s => ({ t: s.t, v: s.e })), unit: 'kg', label: 'Geschätzte Maximalkraft je Einheit: ' + sel.ses.map(s => fmtDate(s.t, false) + ' ' + fmtN(s.e, 1) + ' kg').join(', ') }; h += `<div class="card"><div class="xs mut" style="font-weight:600">Geschätzte Maximalkraft (e1RM, Epley) je Einheit${sel.h ? ' · Basisgewicht' : ''}</div><div class="fig" data-ch="ex"></div></div>`; }
     else h += `<div class="card empty">Noch zu wenig Daten für einen Verlauf (mind. 2 Einheiten mit 1–12 Wdh).</div>`;
     const all = D.sessions.flatMap(s => s.items.filter(it => it.exId === id && it.varId === sel.varId).flatMap(it => it.sets.filter(st => modeKey(st) === sel.k.split('|')[2]).map(st => ({ ...st, t: s.start }))));
     const bestE = all.filter(s => e1(s.w, s.r) != null).sort((a, b) => e1(b.w, b.r) - e1(a.w, a.r))[0];
@@ -445,7 +445,7 @@ function devRow(d) {
 }
 VIEWS.devices = () => {
   const ds = allDev().sort((a, b) => (a.brand || '').localeCompare(b.brand || '') || (getEx(a.ex)?.n || '').localeCompare(getEx(b.ex)?.n || ''));
-  return { title: 'Geräte', right: `<button class="btn ghost" data-a="devNew">${ico('plus')}</button>`, html: `<p class="note" style="margin-top:0">Nummer und Standort-Notiz helfen dir, das Gerät im Gym zu finden. Ob ein Gerät den Hypertrophie-Modus hat, stellst du hier ein.</p><div class="list">${ds.map(devRow).join('')}</div>` };
+  return { title: 'Geräte', right: `<button class="btn ghost" data-a="devNew">${ico('plus')}</button>`, html: `<p class="note" style="margin-top:0">Mit Nummer und Standort findest du ein Gerät im Gym schneller. Hier legst du auch fest, welche Geräte den Hypertrophie-Modus haben.</p><div class="list">${ds.map(devRow).join('')}</div>` };
 };
 VIEWS.devEdit = ({ id, ex }) => {
   const d = id ? getDev(id) : { brand: '', name: '', number: '', note: '', ex: ex || '', hyp: false };
@@ -458,7 +458,7 @@ VIEWS.devEdit = ({ id, ex }) => {
     <label class="field"><span>Einstellung am Gerät</span><input class="inp" name="setup" value="${esc(id ? D.setup['dev:' + id] || '' : '')}" placeholder="z. B. Sitz 4, Lehne 2, Griff unten" autocomplete="off"></label>
     <label class="field"><span>Übung (Bewegung)</span><select class="inp" name="ex"><option value="">– keine –</option>${exs.map(x => `<option value="${x.id}" ${x.id === d.ex ? 'selected' : ''}>${esc(x.n)}</option>`).join('')}</select></label>
     <label class="tog"><input type="checkbox" name="hyp" ${d.hyp ? 'checked' : ''}> Hypertrophie-Modus verfügbar</label>
-    <p class="note">Geräte derselben Übung gelten als Alternativen. Ihre Gewichtsverläufe werden getrennt geführt.</p>
+    <p class="note">Geräte derselben Übung kannst du im Training gegeneinander tauschen.</p>
     <button class="btn pri lg blk" type="submit">Speichern</button>
     ${id && !BDEV[id] ? `<button class="btn blk ghost dng" type="button" data-a="devDel" data-id="${id}">Gerät löschen</button>` : ''}
     ${id ? `<label class="btn blk">${ico('cam')} Eigenes Foto dieses Geräts<input type="file" accept="image/*" hidden data-c="photo" data-key="dev:${id}"></label>${U.photos['dev:' + id] ? `<button class="btn blk ghost dng" type="button" data-a="photoDel" data-key="dev:${id}">Eigenes Foto entfernen</button>` : ''}` : ''}
@@ -478,7 +478,7 @@ VIEWS.exEdit = ({ id }) => {
     <button class="btn pri lg blk" type="submit">Speichern</button>
     ${id && BEX[id] && D.exo[id] ? `<button class="btn blk ghost" type="button" data-a="exReset" data-id="${id}">Auf Bibliotheksstand zurücksetzen</button>` : ''}
     ${id && !BEX[id] ? `<button class="btn blk ghost dng" type="button" data-a="exDel" data-id="${id}">Übung löschen</button>` : ''}
-    <p class="note">Umbenennen ändert keine vergangenen Einträge: der Verlauf ist an die Übung gebunden, nicht an den Namen.</p>
+    <p class="note">Vergangene Trainings bleiben dieser Übung zugeordnet, auch wenn du sie umbenennst.</p>
   </form>` };
 };
 
@@ -563,7 +563,7 @@ VIEWS.dashboard = () => {
     else {
       const ch = wts.length >= 2 ? r2(wts[wts.length - 1].kg - wts[0].kg) : null;
       wb = `<div class="wt-v">${fmtN(lw.kg, 1)}<small> kg</small><span class="xs mut">${fmtDay(lw.t)}</span></div>${ch != null ? `<div class="sm" style="margin-top:2px"><b>${ch > 0 ? '+' : ''}${fmtN(ch, 1)} kg</b> <span class="mut">seit ${fmtDate(wts[0].t, false)} (${wts.length} Messungen)</span></div>` : ''}`;
-      if (wts.length >= 2) { U.charts.wt = { pts: wts.map(w => ({ t: w.t, v: w.kg })) }; wb += `<div class="fig" data-ch="wt" style="height:150px;margin-top:8px"></div>`; }
+      if (wts.length >= 2) { U.charts.wt = { pts: wts.map(w => ({ t: w.t, v: w.kg })), label: 'Körpergewicht: ' + wts.map(w => fmtDate(w.t, false) + ' ' + fmtN(w.kg, 1) + ' kg').join(', ') }; wb += `<div class="fig" data-ch="wt" style="height:150px;margin-top:8px"></div>`; }
     }
     h += `<section class="sec card"><div class="sh"><h3>Körpergewicht</h3>${lw ? `<button class="btn ghost" style="min-height:36px" data-a="weights">Alle Einträge</button>` : ''}</div>${wb}</section>`;
   }
@@ -595,7 +595,7 @@ VIEWS.dashboard = () => {
       d: (unit === 'w' ? 'Woche ab ' + fmtDate(s0) : unit === 'd' ? fmtDay(s0) : new Date(s0).toLocaleDateString('de-CH', { month: 'long', year: 'numeric' })) });
     c = n;
   }
-  U.charts.bars = { bk, sel: null };
+  U.charts.bars = { bk, sel: null, label: 'Trainingszeit in Minuten pro ' + (unit === 'd' ? 'Tag' : unit === 'w' ? 'Woche' : 'Monat') + ': ' + bk.filter(x => x.v).map(x => x.l + ' ' + x.v + ' min').join(', ') };
   const uL = unit === 'd' ? 'Tag' : unit === 'w' ? 'Woche' : 'Monat';
   h += `<section class="sec card"><div class="sh"><h3>Trainingszeit pro ${uL}</h3><span class="xs mut">Minuten</span></div><div class="fig" data-ch="bars"></div><p class="xs mut readout" id="ro-bars">Tippe auf einen Balken für Details.</p></section>`;
   // Muskelgruppen
@@ -607,7 +607,7 @@ VIEWS.dashboard = () => {
   h += avgGainCard(ses, r);
   // Kraftentwicklung
   const pr = progressOf(ses).sort((a, b) => (b.ses.length >= 2) - (a.ses.length >= 2) || (b.ses.at(-1)?.t || 0) - (a.ses.at(-1)?.t || 0));
-  h += `<section class="sec"><div class="sh"><h2>Kraftentwicklung</h2></div><p class="note" style="margin:-4px 0 10px">Geschätzte Maximalkraft (e1RM) des besten Satzes der ersten und letzten vergleichbaren Einheit – gleiche Übung, gleiches Gerät, gleicher Modus.</p>`;
+  h += `<section class="sec"><div class="sh"><h2>Kraftentwicklung</h2></div><p class="note" style="margin:-4px 0 10px">Vergleicht die geschätzte Maximalkraft (e1RM) deines besten Satzes in der ersten und der letzten Einheit. Zählen nur Einheiten am selben Gerät im selben Modus.</p>`;
   pr.forEach((p, i) => {
     const name = exName(p.exId, p.n), vl = varLabel(p.varId) || p.vn;
     const mode = p.h ? ` · <span style="color:var(--hyp);font-weight:600">H +${p.p} %</span>` : '';
@@ -623,7 +623,7 @@ VIEWS.dashboard = () => {
   const allP = progressOf(D.sessions);
   const best = pr.map(p => { const top = p.ses.slice().sort((x, y) => y.e - x.e)[0]; if (!top) return null; const at = allP.find(q => q.k === p.k); const allTop = at ? Math.max(...at.ses.map(s => s.e)) : 0; return { p, top, isPR: top.e >= allTop - 1e-9 }; }).filter(Boolean);
   h += `<section class="sec"><h2>Bestleistungen im Zeitraum</h2><div style="height:10px"></div>${best.length ? `<div class="list">${best.map(({ p, top, isPR }) => `<button class="li" data-a="exOpen" data-id="${p.exId}"><div class="tx"><div class="t1">${esc(fmtW(top.w))} × ${top.r} ${isPR ? '<span class="badge pr">PR</span>' : ''}</div><div class="t2">${esc(exName(p.exId, p.n))} · ${esc(varLabel(p.varId) || p.vn)}${p.h ? ' · H +' + p.p + ' %, zurück ' + fmtN(ecc(top.w, p.p)) + ' kg' : ''} · ${fmtDate(top.t, false)}</div></div>${ico('chev', 'ico chev')}</button>`).join('')}</div>` : '<div class="card empty">Noch keine Sätze mit Gewicht.</div>'}
-    <p class="note">PR = beste Leistung (höchstes e1RM) aller Zeiten für diese Übung, dieses Gerät und diesen Modus.</p></section>`;
+    <p class="note">PR heisst: dein bester Wert (höchstes e1RM) an diesem Gerät in diesem Modus, seit du Fittrack nutzt.</p></section>`;
   return { title: 'Dashboard', html: h };
 };
 
@@ -633,7 +633,7 @@ VIEWS.mehr = () => {
   const le = D.lastExport ? fmtDay(D.lastExport) : 'noch nie';
   return { title: 'Einstellungen', html: `
   <section class="sset"><h2>Erscheinungsbild</h2><div class="card">
-    <div class="segc" role="radiogroup" aria-label="Erscheinungsbild">${[['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']].map(([k, l]) => `<button role="radio" data-a="theme" data-v="${k}" aria-checked="${th === k}" aria-selected="${th === k}">${l}</button>`).join('')}</div>
+    <div class="segc" role="radiogroup" aria-label="Erscheinungsbild">${[['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']].map(([k, l]) => `<button role="radio" data-a="theme" data-v="${k}" aria-checked="${th === k}">${l}</button>`).join('')}</div>
     <p class="note" style="margin:8px 0 0">«Automatisch» folgt der Einstellung deines iPhones.</p></div></section>
   <section class="sset"><h2>Training</h2><div class="card stack">
     <div class="row"><div class="grow"><b>Wochenziel</b><div class="sm mut">Trainings pro Woche</div></div><div class="mini sm-mini" style="width:136px"><button data-a="goalAdj" data-n="-1" aria-label="Wochenziel senken" ${(s.weekGoal || 3) <= 1 ? 'disabled' : ''}>−</button><b>${s.weekGoal || 3}</b><button data-a="goalAdj" data-n="1" aria-label="Wochenziel erhöhen" ${(s.weekGoal || 3) >= 7 ? 'disabled' : ''}>+</button></div></div>
@@ -654,7 +654,7 @@ VIEWS.mehr = () => {
   <section class="sset"><h2>Info</h2><div class="list">
     <details class="li-d"><summary>So rechnet die App</summary><div class="sm stack">
       <p style="margin:0"><b>e1RM (geschätzte Maximalkraft)</b> nach Epley: Gewicht × (1 + Wiederholungen / 30). Nur für Sätze mit Gewicht über 0 kg und 1–12 Wiederholungen; bei 1 Wiederholung gilt das Gewicht selbst.</p>
-      <p style="margin:0"><b>Kraftentwicklung</b>: bester gültiger Satz der ersten und der letzten vergleichbaren Einheit im Zeitraum – gleiche Übung, gleiches Gerät, gleicher Modus (inkl. Hypertrophie-Zuschlag). Bei Hypertrophie zählt das Basisgewicht. Weniger als zwei Einheiten: «Noch zu wenig Daten». Kein Durchschnitt über verschiedene Übungen.</p>
+      <p style="margin:0"><b>Kraftentwicklung</b>: bester gültiger Satz der ersten und der letzten vergleichbaren Einheit im Zeitraum. Verglichen wird nur innerhalb derselben Übung am selben Gerät, und Hypertrophie-Sätze nur mit solchen mit gleichem Zuschlag. Bei Hypertrophie zählt das Basisgewicht. Weniger als zwei Einheiten: «Noch zu wenig Daten».</p>
       <p style="margin:0"><b>Ø Kraftzuwachs</b>: Mittelwert der Veränderung der einzelnen Übungen (jede zählt gleich). «Pro Woche» und «pro Monat» rechnen die Veränderung jeder Übung auf 7 bzw. 30,4 Tage um und berücksichtigen nur Übungen mit mindestens 14 Tagen zwischen erster und letzter Einheit.</p>
       <p style="margin:0"><b>Kurzhanteln</b>: Gewicht pro Hantel. <b>Volumen</b>: Basisgewicht × Wiederholungen aller Sätze.</p></div></details>
     <details class="li-d"><summary>Auf dem iPhone installieren</summary><p class="sm" style="margin:0">In Safari öffnen → Teilen-Symbol → «Zum Home-Bildschirm» → «Hinzufügen». Danach startet Fittrack im Vollbild und funktioniert ohne Internet.</p></details>
@@ -751,7 +751,7 @@ function restHTML() {
   const a = D.active; if (!a || !a.restEnd) return '';
   const left = Math.ceil((a.restEnd - Date.now()) / 1000);
   if (left < -60) { a.restEnd = null; return ''; }
-  return `<div class="rest${left <= 0 ? ' done' : ''}" id="restBox" data-a="noop" role="timer" aria-live="polite"><div class="rest-t"><span id="restL">${left <= 0 ? 'Pause vorbei – nächster Satz!' : 'Pause'}</span><b id="restT">${left <= 0 ? '0:00' : fmtRest(left)}</b></div><button data-a="restAdj" data-n="-15" aria-label="15 Sekunden weniger">−15</button><button data-a="restAdj" data-n="15" aria-label="15 Sekunden mehr">+15</button><button data-a="restSkip" aria-label="Pause beenden">${ico('x')}</button></div>`;
+  return `<div class="rest${left <= 0 ? ' done' : ''}" id="restBox" data-a="noop" role="timer" aria-live="polite"><div class="rest-t"><span id="restL">${left <= 0 ? 'Pause vorbei. Nächster Satz.' : 'Pause'}</span><b id="restT">${left <= 0 ? '0:00' : fmtRest(left)}</b></div><button data-a="restAdj" data-n="-15" aria-label="15 Sekunden weniger">−15</button><button data-a="restAdj" data-n="15" aria-label="15 Sekunden mehr">+15</button><button data-a="restSkip" aria-label="Pause beenden">${ico('x')}</button></div>`;
 }
 function beep() {
   if (!D.settings.sound) return;
@@ -769,7 +769,7 @@ function restTick() {
   if (!box) { if (U.workOpen) { const wm = $('.wmedia'); if (wm) wm.insertAdjacentHTML('beforeend', restHTML()); } return; }
   box.classList.toggle('done', left <= 0);
   $('#restT').textContent = left <= 0 ? '0:00' : fmtRest(left);
-  $('#restL').textContent = left <= 0 ? 'Pause vorbei – nächster Satz!' : 'Pause';
+  $('#restL').textContent = left <= 0 ? 'Pause vorbei. Nächster Satz.' : 'Pause';
 }
 function drawWork() {
   const host = $('#work'), a = D.active;
@@ -784,7 +784,7 @@ function drawWork() {
   }
   const e = getEx(it.exId) || { n: 'Unbekannt', eq: 'ma' };
   const m = media(it.exId, it.varId);
-  const imgs = !m ? `<div class="ph">Kein Foto hinterlegt – unter «Details» kannst du ein eigenes hinzufügen.</div>` : m.own ? `<img src="${m.own}" alt="${esc(e.n)}">` : `<img src="${m.a}" alt="${esc(e.n)} – Start"><img class="b" src="${m.b}" alt="${esc(e.n)} – Ende">`;
+  const imgs = !m ? `<div class="ph">Kein Foto hinterlegt. Unter «Details» kannst du ein eigenes hinzufügen.</div>` : m.own ? `<img src="${m.own}" alt="${esc(e.n)}">` : `<img src="${m.a}" alt="${esc(e.n)} – Start"><img class="b" src="${m.b}" alt="${esc(e.n)} – Ende">`;
   const vids = varIds(it.exId);
   const s = selSet(it), cur = s || draftOf(it), isNew = !s, editingDone = s && s.done;
   const hypOK = hypAvail(it.varId);
@@ -800,8 +800,8 @@ function drawWork() {
     last = `<div class="last col"><div class="r1"><div class="l1"><b>Letztes Training</b> · ${fmtDate(rec.s.start, false)} · ${plS(rec.sets.length)}</div><button class="btn adopt" data-a="adopt">Übernehmen</button></div>${sm.mode !== 'Normal' ? `<div class="hm">${esc(sm.mode)}</div>` : ''}<div class="l2">${esc(sm.line)}</div>${sm.eccLine ? `<div class="l3">${esc(sm.eccLine)}</div>` : ''}${gd.tip ? (gd.up ? `<button class="tipb" data-a="adopt" data-up="${gd.up}"><span>↗ ${esc(gd.tip)}</span><u>Übernehmen</u></button>` : `<div class="tip">→ ${esc(gd.tip)}</div>`) : ''}</div>`;
   } else {
     const o = lastOther(it.exId, it.varId);
-    if (o) { const sm = lastSummary(o); last = `<div class="last other"><div class="tx"><div class="l1"><b>Erstmals auf ${esc(varLabel(it.varId))}</b> – Felder leer</div><div class="l2 mut">Nur zur Info, ${esc(varLabel(o.varId) || o.vn)} am ${fmtDate(o.s.start, false)}: ${esc(sm.line)}${sm.mode !== 'Normal' ? ' · ' + esc(sm.mode) : ''} · wird nicht übernommen</div></div></div>`; }
-    else last = `<div class="last other"><div class="tx mut">Erstes Training${vids.length > 1 || it.varId !== 'std' ? ' auf diesem Gerät' : ' dieser Übung'} – Felder sind leer.</div></div>`;
+    if (o) { const sm = lastSummary(o); last = `<div class="last other"><div class="tx"><div class="l1"><b>Erstmals auf ${esc(varLabel(it.varId))}</b>, die Felder sind leer</div><div class="l2 mut">Nur zur Info, ${esc(varLabel(o.varId) || o.vn)} am ${fmtDate(o.s.start, false)}: ${esc(sm.line)}${sm.mode !== 'Normal' ? ' · ' + esc(sm.mode) : ''} · wird nicht übernommen</div></div></div>`; }
+    else last = `<div class="last other"><div class="tx mut">Erstes Training${vids.length > 1 || it.varId !== 'std' ? ' auf diesem Gerät' : ' dieser Übung'}. Die Felder sind leer.</div></div>`;
   }
   const chips = it.sets.map((x, i) => `<button class="sbtn${x.done ? ' done' : ''}${x.h ? ' h' : ''}${s && s.id === x.id ? ' sel' : ''}" data-a="selSet" data-id="${x.id}"><small>${x.done ? '✓ ' : ''}Satz ${i + 1}${x.h ? ' · H' : ''}</small>${x.w != null || x.r != null ? `${x.w != null ? fmtN(x.w) : '–'} × ${x.r ?? '–'}` : '<span class="mut">offen</span>'}</button>`).join('') +
     `<button class="sbtn add${isNew ? ' sel' : ''}" data-a="selNew" aria-label="Satz hinzufügen">+</button>`;
@@ -891,13 +891,13 @@ function adoptLast(up) {
   it.hyp = hypOK && rec.sets.some(s => s.h);
   for (const s of it.sets) { s.h = it.hyp; if (s.done) s.p = s.h ? (s.p || D.settings.hyp) : 0; }
   it.sel = null; selSet(it);
-  save(); drawWork(); toast('Werte als Vorschlag übernommen – bitte jeden Satz bestätigen');
+  save(); drawWork(); toast('Werte übernommen. Bestätige jeden Satz einzeln.');
 }
 function confirmSet() {
   const it = curItem(), e = getEx(it.exId) || {};
   let s = selSet(it); const src = s || draftOf(it);
-  if (!(src.r >= 1)) { toast('Bitte Wiederholungen eingeben'); $('#inR')?.focus(); return; }
-  if (src.w == null && e.eq !== 'kg') { toast('Bitte Gewicht eingeben (0 für ohne Gewicht)'); $('#inW')?.focus(); return; }
+  if (!(src.r >= 1)) { toast('Wiederholungen fehlen'); $('#inR')?.focus(); return; }
+  if (src.w == null && e.eq !== 'kg') { toast('Gewicht fehlt. Ohne Zusatzgewicht 0 eintragen.'); $('#inW')?.focus(); return; }
   if (!s) { s = mkSet(); Object.assign(s, { w: src.w, r: src.r, h: src.h }); it.sets.push(s); it.draft = null; }
   s.w = s.w ?? 0; s.r = Math.round(s.r); s.h = hypAvail(it.varId) && !!it.hyp; s.p = s.h ? D.settings.hyp : 0; s.done = true; s.at = Date.now();
   D.active.restEnd = Date.now() + (it.rest || restDefault(it.exId)) * 1000; D.active.restAlerted = false;
@@ -907,7 +907,7 @@ function confirmSet() {
   if (navigator.vibrate) try { navigator.vibrate(15); } catch (x) { }
   save(); drawWork();
   const left = it.sets.filter(x => !x.done).length;
-  if (!left) { const nx = D.active.items[D.active.idx + 1]; toast(nx ? 'Übung erledigt – weiter: ' + exName(nx.exId) : 'Alle Sätze erledigt'); }
+  if (!left) { const nx = D.active.items[D.active.idx + 1]; toast(nx ? 'Übung erledigt. Weiter mit ' + exName(nx.exId) : 'Alle Sätze erledigt'); }
 }
 async function finishWork() {
   const a = D.active;
@@ -936,7 +936,7 @@ function flowOf(a) {
 }
 async function flowToPlan(planId, dayId, flow) {
   const p = D.plans.find(x => x.id === planId), d = p && p.days.find(x => x.id === dayId);
-  if (!d) { toast('Plan nicht mehr vorhanden'); return false; }
+  if (!d) { toast('Dieser Plan wurde gelöscht'); return false; }
   if (!await ask('Plan aktualisieren?', `Der Trainingstag «${esc(d.name)}» erhält ${flow.length} Übungen in der Reihenfolge dieser Einheit.`, 'Im Plan speichern')) return false;
   d.items = flow.map(f => ({ id: uid(), ...f }));
   await save(); toast('Plan gespeichert'); return true;
@@ -976,7 +976,7 @@ function drawCharts() {
       s += ps.map(p => `<circle class="dot" cx="${X(p.t)}" cy="${Y(p.v)}" r="4"><title>${fmtDate(p.t)}: ${fmtN(p.v, 1)} kg</title></circle>`).join('');
       s += `<text x="${L}" y="${H - 6}">${fmtDate(t0, false)}</text><text x="${W - R}" y="${H - 6}" text-anchor="end">${fmtDate(t1, false)}</text>`;
     }
-    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img">${s}</svg>`;
+    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(c.label || 'Diagramm')}"><title>${esc(c.label || 'Diagramm')}</title>${s}</svg>`;
   }
 }
 const chartRO = new ResizeObserver(() => drawCharts());
@@ -1063,7 +1063,7 @@ const A = {
   heatTap: (d, el) => { for (const x of document.querySelectorAll('.hc.on')) x.classList.remove('on'); el.classList.add('on'); const ro = $('#ro-heat'); if (ro) ro.textContent = el.getAttribute('aria-label'); },
   export: exportData,
   update: async () => {
-    if (!navigator.onLine) { toast('Kein Internet – Update später möglich'); return; }
+    if (!navigator.onLine) { toast('Kein Internet. Prüfe später noch einmal.'); return; }
     toast('Suche nach Updates …');
     try {
       const reg = 'serviceWorker' in navigator && await navigator.serviceWorker.getRegistration();
