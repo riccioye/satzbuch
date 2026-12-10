@@ -3,7 +3,7 @@
 'use strict';
 {
 const { GROUPS, EQUIP, EX, DEV, SAMPLE, PHOTO } = window.SB_DATA;
-const VERSION = '2.1.0';
+const VERSION = '2.2.0';
 const DAY = 864e5;
 
 /* ---------- Hilfsfunktionen ---------- */
@@ -69,7 +69,7 @@ const KV = {
 
 /* ---------- Datenmodell ---------- */
 let D = null; // persistente Daten
-const U = { tab: 'training', stack: [], lib: { q: '', g: '', e: '' }, dash: { p: '1m', from: '', to: '' }, photos: {}, charts: {}, sheet: null, workOpen: false, exKey: {} };
+const U = { tab: 'training', stack: [], lib: { q: '', g: '', e: '' }, dash: { p: '1m', from: '', to: '', sel: 'all', rate: 'w' }, photos: {}, charts: {}, sheet: null, workOpen: false, exKey: {} };
 
 function samplePlan() {
   return { id: uid(), name: SAMPLE.name, days: SAMPLE.days.map(d => ({ id: uid(), name: d.name, items: d.items.map(i => ({ id: uid(), ...i })) })) };
@@ -209,6 +209,47 @@ function progressOf(sessions) {
     for (const [k, b] of best) m.get(k).ses.push(b);
   }
   return [...m.values()];
+}
+const AREAS = { up: ['Oberkörper', ['brust', 'ruecken', 'schultern', 'bizeps', 'trizeps']], low: ['Unterkörper', ['quadrizeps', 'beinbeuger', 'gesaess', 'huefte', 'waden']], core: ['Rumpf', ['bauch', 'unterer_ruecken']] };
+function selMatch(sel, exId) {
+  if (!sel || sel === 'all') return true;
+  const g = (getEx(exId) || {}).g;
+  if (sel.startsWith('a:')) return (AREAS[sel.slice(2)] || [, []])[1].includes(g);
+  if (sel.startsWith('g:')) return g === sel.slice(2);
+  if (sel.startsWith('x:')) return exId === sel.slice(2);
+  return true;
+}
+function avgGainCard(ses, r) {
+  const st = U.dash, sel = st.sel || 'all', rate = st.rate || 'w';
+  const all = progressOf(ses).filter(p => p.ses.length >= 2);
+  const exIds = [...new Set(progressOf(ses).map(p => p.exId))];
+  const gs = [...new Set(exIds.map(id => (getEx(id) || {}).g).filter(Boolean))];
+  const opt = (v, l) => `<option value="${v}" ${v === sel ? 'selected' : ''}>${esc(l)}</option>`;
+  const menu = `<select class="inp" data-c="gainSel" aria-label="Auswahl der Übungen">
+    <optgroup label="Bereiche">${opt('all', 'Alle Übungen')}${Object.entries(AREAS).map(([k, [l]]) => opt('a:' + k, l)).join('')}</optgroup>
+    ${gs.length ? `<optgroup label="Muskelgruppen">${Object.keys(GROUPS).filter(g => gs.includes(g)).map(g => opt('g:' + g, GROUPS[g])).join('')}</optgroup>` : ''}
+    ${exIds.length ? `<optgroup label="Einzelne Übungen">${exIds.map(id => [id, exName(id)]).sort((a, b) => a[1].localeCompare(b[1], 'de')).map(([id, n]) => opt('x:' + id, n)).join('')}</optgroup>` : ''}</select>`;
+  const seg = `<div class="segc" role="tablist" style="margin-top:8px">${[['w', 'pro Woche'], ['m', 'pro Monat'], ['p', 'im Zeitraum']].map(([k, l]) => `<button role="tab" data-a="gainRate" data-v="${k}" aria-selected="${rate === k}">${l}</button>`).join('')}</div>`;
+  // je vergleichbare Übung (Übung + Gerät + Modus): erste vs. letzte Einheit im Zeitraum
+  const rows = [];
+  for (const p of all.filter(p => selMatch(sel, p.exId))) {
+    const a = p.ses[0], b = p.ses[p.ses.length - 1], days = (b.t - a.t) / DAY;
+    if (rate !== 'p' && days < 14) continue;
+    const f = rate === 'w' ? 7 / days : rate === 'm' ? 30.44 / days : 1;
+    rows.push({ p, pct: (b.e - a.e) / a.e * 100 * f, kg: (b.e - a.e) * f, days });
+  }
+  const unit = rate === 'w' ? 'pro Woche' : rate === 'm' ? 'pro Monat' : 'im Zeitraum';
+  let body;
+  if (!rows.length) {
+    body = `<div class="gain-empty">Noch zu wenig Daten<span>${rate === 'p' ? 'Nötig sind mindestens 2 vergleichbare Einheiten einer Übung im Zeitraum.' : 'Für Werte pro Woche oder Monat braucht eine Übung mindestens 2 vergleichbare Einheiten, die 14 Tage oder mehr auseinanderliegen. Wähle einen längeren Zeitraum oder «im Zeitraum».'}</span></div>`;
+  } else {
+    const avgP = rows.reduce((a, x) => a + x.pct, 0) / rows.length, avgK = rows.reduce((a, x) => a + x.kg, 0) / rows.length;
+    const sg = v => (v > 0 ? '+' : '') + fmtN(v, Math.abs(v) < 10 ? 2 : 1);
+    body = `<div class="gain-v"><div><b class="${avgP > 0.005 ? 'up' : avgP < -0.005 ? 'dn' : ''}">${sg(avgP)} %</b><span>Ø ${unit}</span></div><div><b>${sg(avgK)} kg</b><span>Ø e1RM ${unit}</span></div></div>
+      <p class="xs mut" style="margin:6px 0 10px">Mittelwert aus ${rows.length} ${rows.length === 1 ? 'Übung' : 'Übungen'} – jede zählt gleich, jeweils nur vergleichbare Sätze (gleiches Gerät, gleicher Modus).</p>
+      <div class="gain-list">${rows.sort((x, y) => y.pct - x.pct).map(x => `<button class="gain-row" data-a="exOpen" data-id="${x.p.exId}"><span class="tx"><span class="t1">${esc(exName(x.p.exId, x.p.n))}</span><span class="t2">${esc(varLabel(x.p.varId) || x.p.vn)}${x.p.h ? ' · H +' + x.p.p + ' %' : ''} · ${Math.round(x.days)} Tage</span></span><span class="gv ${x.pct > 0.005 ? 'up' : x.pct < -0.005 ? 'dn' : ''}">${sg(x.pct)} %<small>${sg(x.kg)} kg</small></span></button>`).join('')}</div>`;
+  }
+  return `<section class="sec card gain"><div class="sh"><h3>Ø Kraftzuwachs</h3><span class="xs mut">geschätzte Maximalkraft</span></div>${menu}${seg}${body}</section>`;
 }
 function rangeOf(p, from, to) {
   const now = Date.now(), end = dayStart(now) + DAY - 1, d = new Date(dayStart(now));
@@ -562,6 +603,8 @@ VIEWS.dashboard = () => {
   for (const s of ses) for (const it of s.items) { const g = (getEx(it.exId) || {}).g || it.g || 'andere'; mg[g] = (mg[g] || 0) + it.sets.length; }
   const mx = Math.max(...Object.values(mg), 1), sum = Object.values(mg).reduce((a, b) => a + b, 0) || 1;
   h += `<section class="sec card"><div class="sh"><h3>Sätze nach Muskelgruppe</h3><span class="xs mut">${plS(sum)}</span></div><div class="bars">${Object.entries(mg).sort((a, b) => b[1] - a[1]).map(([g, n]) => `<div class="br"><span>${esc(GROUPS[g] || g)}</span><span class="tr"><span class="fi" style="width:${n / mx * 100}%"></span></span><span class="n">${n}<small> · ${Math.round(n / sum * 100)} %</small></span></div>`).join('')}</div><p class="xs mut" style="margin:8px 0 0">Nach primärer Muskelgruppe der Übung.</p></section>`;
+  // Ø Kraftzuwachs (Mittelwert der einzelnen, jeweils vergleichbaren Übungen)
+  h += avgGainCard(ses, r);
   // Kraftentwicklung
   const pr = progressOf(ses).sort((a, b) => (b.ses.length >= 2) - (a.ses.length >= 2) || (b.ses.at(-1)?.t || 0) - (a.ses.at(-1)?.t || 0));
   h += `<section class="sec"><div class="sh"><h2>Kraftentwicklung</h2></div><p class="note" style="margin:-4px 0 10px">Geschätzte Maximalkraft (e1RM) des besten Satzes der ersten und letzten vergleichbaren Einheit – gleiche Übung, gleiches Gerät, gleicher Modus.</p>`;
@@ -612,6 +655,7 @@ VIEWS.mehr = () => {
     <details class="li-d"><summary>So rechnet die App</summary><div class="sm stack">
       <p style="margin:0"><b>e1RM (geschätzte Maximalkraft)</b> nach Epley: Gewicht × (1 + Wiederholungen / 30). Nur für Sätze mit Gewicht über 0 kg und 1–12 Wiederholungen; bei 1 Wiederholung gilt das Gewicht selbst.</p>
       <p style="margin:0"><b>Kraftentwicklung</b>: bester gültiger Satz der ersten und der letzten vergleichbaren Einheit im Zeitraum – gleiche Übung, gleiches Gerät, gleicher Modus (inkl. Hypertrophie-Zuschlag). Bei Hypertrophie zählt das Basisgewicht. Weniger als zwei Einheiten: «Noch zu wenig Daten». Kein Durchschnitt über verschiedene Übungen.</p>
+      <p style="margin:0"><b>Ø Kraftzuwachs</b>: Mittelwert der Veränderung der einzelnen Übungen (jede zählt gleich). «Pro Woche» und «pro Monat» rechnen die Veränderung jeder Übung auf 7 bzw. 30,4 Tage um und berücksichtigen nur Übungen mit mindestens 14 Tagen zwischen erster und letzter Einheit.</p>
       <p style="margin:0"><b>Kurzhanteln</b>: Gewicht pro Hantel. <b>Volumen</b>: Basisgewicht × Wiederholungen aller Sätze.</p></div></details>
     <details class="li-d"><summary>Auf dem iPhone installieren</summary><p class="sm" style="margin:0">In Safari öffnen → Teilen-Symbol → «Zum Home-Bildschirm» → «Hinzufügen». Danach startet Fittrack im Vollbild und funktioniert ohne Internet.</p></details>
     <details class="li-d"><summary>Bildnachweis</summary><p class="sm" style="margin:0">Übungsfotos: <a href="https://github.com/yuhonas/free-exercise-db" style="color:var(--acc)">Free Exercise DB</a>, gemeinfrei (Unlicense). Die Fotos zeigen die Bewegung allgemein, nicht die Geräte deines Gyms. Eigene Fotos kannst du pro Übung oder Gerät hinzufügen.</p></details>
@@ -1014,6 +1058,7 @@ const A = {
   doneSummary: () => { U.summary = null; U.stack = []; render(); },
   flowToPlan: async () => { const s = U.summary; if (await flowToPlan(s.planId, s.dayId, s.flow)) { s.changed = false; render(); } },
   period: d => { U.dash.p = d.v; render(); },
+  gainRate: d => { U.dash.rate = d.v; render(); },
   barTap: d => { const c = U.charts.bars; if (!c) return; const i = +d.i; c.sel = c.sel === i ? null : i; drawCharts(); const b = c.bk[i], ro = $('#ro-bars'); if (ro) ro.textContent = c.sel == null ? 'Tippe auf einen Balken für Details.' : `${b.d}: ${b.n} ${b.n === 1 ? 'Einheit' : 'Einheiten'} · ${b.v} min`; },
   heatTap: (d, el) => { for (const x of document.querySelectorAll('.hc.on')) x.classList.remove('on'); el.classList.add('on'); const ro = $('#ro-heat'); if (ro) ro.textContent = el.getAttribute('aria-label'); },
   export: exportData,
@@ -1076,6 +1121,7 @@ const C = {
   dayName: (v, d) => { findDay(d).name = v; saveSoon(); },
   itemVar: (v, d) => { findDay(d).items.find(x => x.id === d.i).varId = v; save(); },
   itemNum: (v, d) => { const n = num(v); findDay(d).items.find(x => x.id === d.i)[d.k] = n == null ? null : Math.round(n); saveSoon(); },
+  gainSel: v => { U.dash.sel = v; render(); },
   dFrom: v => { U.dash.from = v; render(); }, dTo: v => { U.dash.to = v; render(); },
   sound: (v, d, el) => { D.settings.sound = el.checked; save(); },
   hypPct: v => { const n = num(v); if (n != null && n >= 0 && n <= 200) { D.settings.hyp = n; saveSoon(); } },

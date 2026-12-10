@@ -442,3 +442,22 @@ input[type=date].inp{font-size:15px;padding:0 8px;-webkit-appearance:none;appear
 .badge.pr{background:var(--teal-soft);color:var(--teal)}
 .sbtn.done{background:var(--teal-soft);border-color:transparent}
 .wt-v{color:var(--teal)}
+
+/* Ø Kraftzuwachs */
+.gain select.inp{font-weight:600;color:var(--ink)}
+.gain-v{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:12px}
+.gain-v>div{background:var(--bg);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column}
+.gain-v b{font-size:28px;font-weight:800;letter-spacing:-.02em;line-height:1.1;white-space:nowrap}
+.gain-v b.up{color:var(--teal)}.gain-v b.dn{color:var(--warn)}
+.gain-v span{font-size:12.5px;color:var(--mut);font-weight:600}
+.gain-list{background:var(--bg);border-radius:14px;overflow:hidden}
+.gain-row{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;text-align:left;padding:9px 12px;min-height:50px;color:inherit}
+.gain-row+.gain-row{border-top:1px solid var(--line)}
+.gain-row .tx{flex:1;min-width:0;display:flex;flex-direction:column}
+.gain-row .t1{font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gain-row .t2{font-size:12.5px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gv{flex:none;text-align:right;font-weight:750;font-size:16px;display:flex;flex-direction:column;white-space:nowrap}
+.gv small{font-size:12px;font-weight:600;color:var(--mut)}
+.gv.up{color:var(--teal)}.gv.dn{color:var(--warn)}
+.gain-empty{margin-top:12px;background:var(--bg);border-radius:14px;padding:14px;font-weight:700}
+.gain-empty span{display:block;font-weight:400;font-size:13.5px;color:var(--mut);margin-top:4px}
