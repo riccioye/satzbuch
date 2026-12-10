@@ -3,7 +3,7 @@
 'use strict';
 {
 const { GROUPS, EQUIP, EX, DEV, SAMPLE, PHOTO } = window.SB_DATA;
-const VERSION = '2.0.2';
+const VERSION = '2.1.0';
 const DAY = 864e5;
 
 /* ---------- Hilfsfunktionen ---------- */
@@ -579,7 +579,7 @@ VIEWS.dashboard = () => {
   // Bestleistungen
   const allP = progressOf(D.sessions);
   const best = pr.map(p => { const top = p.ses.slice().sort((x, y) => y.e - x.e)[0]; if (!top) return null; const at = allP.find(q => q.k === p.k); const allTop = at ? Math.max(...at.ses.map(s => s.e)) : 0; return { p, top, isPR: top.e >= allTop - 1e-9 }; }).filter(Boolean);
-  h += `<section class="sec"><h2>Bestleistungen im Zeitraum</h2><div style="height:10px"></div>${best.length ? `<div class="list">${best.map(({ p, top, isPR }) => `<button class="li" data-a="exOpen" data-id="${p.exId}"><div class="tx"><div class="t1">${esc(fmtW(top.w))} × ${top.r} ${isPR ? '<span class="badge acc">PR</span>' : ''}</div><div class="t2">${esc(exName(p.exId, p.n))} · ${esc(varLabel(p.varId) || p.vn)}${p.h ? ' · H +' + p.p + ' %, zurück ' + fmtN(ecc(top.w, p.p)) + ' kg' : ''} · ${fmtDate(top.t, false)}</div></div>${ico('chev', 'ico chev')}</button>`).join('')}</div>` : '<div class="card empty">Noch keine Sätze mit Gewicht.</div>'}
+  h += `<section class="sec"><h2>Bestleistungen im Zeitraum</h2><div style="height:10px"></div>${best.length ? `<div class="list">${best.map(({ p, top, isPR }) => `<button class="li" data-a="exOpen" data-id="${p.exId}"><div class="tx"><div class="t1">${esc(fmtW(top.w))} × ${top.r} ${isPR ? '<span class="badge pr">PR</span>' : ''}</div><div class="t2">${esc(exName(p.exId, p.n))} · ${esc(varLabel(p.varId) || p.vn)}${p.h ? ' · H +' + p.p + ' %, zurück ' + fmtN(ecc(top.w, p.p)) + ' kg' : ''} · ${fmtDate(top.t, false)}</div></div>${ico('chev', 'ico chev')}</button>`).join('')}</div>` : '<div class="card empty">Noch keine Sätze mit Gewicht.</div>'}
     <p class="note">PR = beste Leistung (höchstes e1RM) aller Zeiten für diese Übung, dieses Gerät und diesen Modus.</p></section>`;
   return { title: 'Dashboard', html: h };
 };
