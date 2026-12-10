@@ -3,7 +3,7 @@
 'use strict';
 {
 const { GROUPS, EQUIP, EX, DEV, SAMPLE, PHOTO } = window.SB_DATA;
-const VERSION = '2.4.0';
+const VERSION = '2.4.1';
 const DAY = 864e5;
 
 /* ---------- Hilfsfunktionen ---------- */
@@ -563,6 +563,8 @@ VIEWS.dashboard = () => {
     <div class="hero-v">${ses.length}<span> ${ses.length === 1 ? 'Einheit' : 'Einheiten'}</span></div>
     <span class="hero-s nowrap">${fmtDate(r.from, new Date(r.from).getFullYear() !== new Date(r.to).getFullYear())} – ${fmtDate(r.to)}</span></div>
     ${st.p !== 'all' ? `<div class="hero-d ${delta > 0 ? 'up' : delta < 0 ? 'dn' : ''}"><b>${delta > 0 ? '+' : ''}${delta}</b><span>vs. vorheriger<br>Zeitraum</span></div>` : ''}</section>`;
+  // Ø Kraftzuwachs (Mittelwert der einzelnen, jeweils vergleichbaren Übungen)
+  h += avgGainCard(ses, r);
   h += `<div class="kpis">
     <div class="kpi"><div class="l">Trainingszeit</div><div class="v">${fmtHM(tot)}</div></div>
     <div class="kpi"><div class="l">Ø Dauer</div><div class="v">${ses.length ? fmtDur(tot / ses.length) : '–'}</div></div>
@@ -616,8 +618,6 @@ VIEWS.dashboard = () => {
   for (const s of ses) for (const it of s.items) { const g = (getEx(it.exId) || {}).g || it.g || 'andere'; mg[g] = (mg[g] || 0) + it.sets.length; }
   const mx = Math.max(...Object.values(mg), 1), sum = Object.values(mg).reduce((a, b) => a + b, 0) || 1;
   h += `<section class="sec card"><div class="sh"><h3>Sätze nach Muskelgruppe</h3><span class="xs mut">${plS(sum)}</span></div><div class="bars">${Object.entries(mg).sort((a, b) => b[1] - a[1]).map(([g, n]) => `<div class="br"><span>${esc(GROUPS[g] || g)}</span><span class="tr"><span class="fi" style="width:${n / mx * 100}%"></span></span><span class="n">${n}<small> · ${Math.round(n / sum * 100)} %</small></span></div>`).join('')}</div><p class="xs mut" style="margin:8px 0 0">Nach primärer Muskelgruppe der Übung.</p></section>`;
-  // Ø Kraftzuwachs (Mittelwert der einzelnen, jeweils vergleichbaren Übungen)
-  h += avgGainCard(ses, r);
   // Kraftentwicklung
   const pr = progressOf(ses).sort((a, b) => (b.ses.length >= 2) - (a.ses.length >= 2) || (b.ses.at(-1)?.t || 0) - (a.ses.at(-1)?.t || 0));
   h += `<section class="sec"><div class="sh"><h2>Kraftentwicklung</h2></div><p class="note" style="margin:-4px 0 10px">Vergleicht die geschätzte Maximalkraft (e1RM) deines besten Satzes in der ersten und der letzten Einheit. Zählen nur Einheiten am selben Gerät im selben Modus.</p>`;
