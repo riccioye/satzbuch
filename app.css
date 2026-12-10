@@ -3,6 +3,9 @@
    PICTURE: das Übungsfoto füllt den oberen Bildschirm, darunter das Satzpult.
    COLOUR and TYPE: Weiss bzw. Fast-Schwarz, Tinte, ein Kobalt-Akzent; Systemschrift (SF Pro), tabellarische Ziffern.
    LAYOUT: iPhone-first, Tab-Leiste unten, Safe-Areas, Touchflächen ≥ 44 px. */
+/* Zahlen-Schrift: Barlow Condensed (SIL OFL 1.1, lokal eingebunden für Offline-Betrieb) */
+@font-face{font-family:"Fittrack Num";src:url(fonts/barlow-condensed-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Fittrack Num";src:url(fonts/barlow-condensed-latin-700-normal.woff2) format("woff2");font-weight:700 900;font-display:swap}
 :root{
   color-scheme:light dark;
   --bg:light-dark(#ffffff,#0c0d0f);
@@ -24,6 +27,7 @@
   --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);
   --sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);
   --tabh:58px;
+  --num:"Fittrack Num",-apple-system,"SF Pro Display",system-ui,sans-serif;
 }
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -461,3 +465,27 @@ input[type=date].inp{font-size:15px;padding:0 8px;-webkit-appearance:none;appear
 .gv.up{color:var(--teal)}.gv.dn{color:var(--warn)}
 .gain-empty{margin-top:12px;background:var(--bg);border-radius:14px;padding:14px;font-weight:700}
 .gain-empty span{display:block;font-weight:400;font-size:13.5px;color:var(--mut);margin-top:4px}
+
+/* Anzeigetafel: alle wichtigen Zahlen in schmaler, kräftiger Schrift */
+.timer b,.rest-t b,.stp input,.kpi .v,.hero-v,.wg-v,.wt-v,.gain-v b,.gv,.pct,.mini b,.rng input,.cmp b,.live b,.hero-d b{font-family:var(--num);font-variant-numeric:tabular-nums;letter-spacing:0}
+.timer b{font-size:42px;font-weight:700}
+.rest-t b{font-size:38px;font-weight:700}
+.stp input{font-size:32px;font-weight:700;height:36px}
+.kpi .v{font-size:32px;font-weight:700}
+.kpi .v small{font-family:-apple-system,system-ui,sans-serif}
+.hero-v{font-size:58px;font-weight:700}
+.hero-v span,.wg-v span,.wt-v small{font-family:-apple-system,system-ui,sans-serif;letter-spacing:0}
+.wg-v{font-size:38px;font-weight:700}
+.wt-v{font-size:42px;font-weight:700}
+.gain-v b{font-size:34px;font-weight:700}
+.gv{font-size:19px;font-weight:700}
+.gv small{font-family:-apple-system,system-ui,sans-serif}
+.pct{font-size:30px;font-weight:700}
+.mini b{font-size:24px;font-weight:700}
+.rng input{font-size:22px;font-weight:700}
+.cmp b{font-size:19px;font-weight:700}
+.live b{font-size:28px}
+.sbtn{font-variant-numeric:tabular-nums}
+.sbtn:not(.add){font-family:var(--num);font-size:17px;font-weight:600}
+.sbtn small{font-family:-apple-system,system-ui,sans-serif}
+@media (max-height:700px){.timer b{font-size:34px}.rest-t b{font-size:32px}.stp input{font-size:28px;height:32px}}

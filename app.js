@@ -3,7 +3,7 @@
 'use strict';
 {
 const { GROUPS, EQUIP, EX, DEV, SAMPLE, PHOTO } = window.SB_DATA;
-const VERSION = '2.2.0';
+const VERSION = '2.3.0';
 const DAY = 864e5;
 
 /* ---------- Hilfsfunktionen ---------- */
@@ -658,7 +658,7 @@ VIEWS.mehr = () => {
       <p style="margin:0"><b>Ø Kraftzuwachs</b>: Mittelwert der Veränderung der einzelnen Übungen (jede zählt gleich). «Pro Woche» und «pro Monat» rechnen die Veränderung jeder Übung auf 7 bzw. 30,4 Tage um und berücksichtigen nur Übungen mit mindestens 14 Tagen zwischen erster und letzter Einheit.</p>
       <p style="margin:0"><b>Kurzhanteln</b>: Gewicht pro Hantel. <b>Volumen</b>: Basisgewicht × Wiederholungen aller Sätze.</p></div></details>
     <details class="li-d"><summary>Auf dem iPhone installieren</summary><p class="sm" style="margin:0">In Safari öffnen → Teilen-Symbol → «Zum Home-Bildschirm» → «Hinzufügen». Danach startet Fittrack im Vollbild und funktioniert ohne Internet.</p></details>
-    <details class="li-d"><summary>Bildnachweis</summary><p class="sm" style="margin:0">Übungsfotos: <a href="https://github.com/yuhonas/free-exercise-db" style="color:var(--acc)">Free Exercise DB</a>, gemeinfrei (Unlicense). Die Fotos zeigen die Bewegung allgemein, nicht die Geräte deines Gyms. Eigene Fotos kannst du pro Übung oder Gerät hinzufügen.</p></details>
+    <details class="li-d"><summary>Bildnachweis</summary><p class="sm" style="margin:0">Übungsfotos: <a href="https://github.com/yuhonas/free-exercise-db" style="color:var(--acc)">Free Exercise DB</a>, gemeinfrei (Unlicense). Die Fotos zeigen die Bewegung allgemein, nicht die Geräte deines Gyms. Eigene Fotos kannst du pro Übung oder Gerät hinzufügen. Zahlen-Schrift: Barlow Condensed (SIL Open Font License 1.1).</p></details>
   </div><p class="xs mut" style="text-align:center;margin-top:10px">Fittrack ${VERSION}</p></section>
   <section class="sset"><button class="btn blk ghost dng" data-a="wipe">Alle Daten löschen</button></section>` };
 };
