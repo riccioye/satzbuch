@@ -3,7 +3,7 @@
 'use strict';
 {
 const { GROUPS, EQUIP, EX, DEV, SAMPLE, PHOTO } = window.SB_DATA;
-const VERSION = '2.3.2';
+const VERSION = '2.4.0';
 const DAY = 864e5;
 
 /* ---------- Hilfsfunktionen ---------- */
@@ -263,9 +263,22 @@ function rangeOf(p, from, to) {
 
 /* ---------- Oberfläche: Grundgerüst ---------- */
 let toastT = 0;
-function toast(msg) {
+function toast(msg, opt = {}) {
   let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
-  t.textContent = msg; t.hidden = false; t.classList.toggle('topt', !!(U.workOpen && D && D.active)); clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2600);
+  t.innerHTML = opt.title ? `<b>${esc(opt.title)}</b><span>${esc(msg)}</span>` : esc(msg);
+  t.hidden = false; t.classList.toggle('topt', !!(U.workOpen && D && D.active)); t.classList.toggle('pr', !!opt.pr);
+  clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, opt.ms || 2600);
+}
+// Bestleistung: Vergleich mit allen früheren Sätzen derselben Übung, desselben Geräts und Modus (inkl. Zuschlag)
+function prCheck(it, s) {
+  const mk = modeKey(s), e = e1(s.w, s.r);
+  let any = false, bestE = 0, bestW = 0;
+  const take = st => { if (modeKey(st) !== mk) return; any = true; const v = e1(st.w, st.r); if (v != null && v > bestE) bestE = v; if (st.w > bestW) bestW = st.w; };
+  for (const ss of D.sessions) for (const x of ss.items) if (x.exId === it.exId && x.varId === it.varId) x.sets.forEach(take);
+  for (const x of D.active.items) if (x.exId === it.exId && x.varId === it.varId) for (const st of x.sets) if (st !== s && st.done) take(st);
+  if (!any) return null;
+  const eP = e != null && e > bestE + 1e-9, wP = s.w > 0 && s.w > bestW;
+  return eP || wP ? { eP, wP, e, bestE, bestW } : null;
 }
 function ask(title, text, ok = 'OK', danger = false, cancel = 'Abbrechen') {
   return new Promise(res => {
@@ -506,9 +519,9 @@ VIEWS.verlauf = () => {
 };
 function sessionBody(s) {
   const n = s.items.reduce((a, i) => a + i.sets.length, 0);
-  let h = `<div class="kpis"><div class="kpi"><div class="v">${fmtDur(s.dur)}</div><div class="l">Dauer</div></div><div class="kpi"><div class="v">${n}</div><div class="l">bestätigte Sätze</div></div></div>
+  let h = `<div class="kpis"><div class="kpi"><div class="v">${fmtDur(s.dur)}</div><div class="l">Dauer</div></div><div class="kpi"><div class="v">${n}</div><div class="l">bestätigte Sätze</div></div>${(() => { const np = s.items.reduce((a, i) => a + i.sets.filter(x => x.pr).length, 0); return np ? `<div class="kpi wide prk"><div class="v">${np}</div><div class="l">${np === 1 ? 'neue Bestleistung' : 'neue Bestleistungen'} in diesem Training</div></div>` : ''; })()}</div>
     <dl class="kv card" style="margin-top:10px"><dt>Datum</dt><dd>${fmtDay(s.start)}</dd><dt>Start</dt><dd>${fmtTime(s.start)}</dd><dt>Ende</dt><dd>${fmtTime(s.end)}</dd><dt>Dauer</dt><dd>${fmtClock(s.dur)}</dd>${s.planName ? `<dt>Plan</dt><dd>${esc(s.planName)}</dd>` : ''}</dl>`;
-  h += `<div class="sec list">${s.items.map(it => `<button class="li" data-a="exOpen" data-id="${it.exId}"><div class="tx"><div class="t1">${esc(exName(it.exId, it.n))}</div><div class="t2">${esc(it.vn)}${it.ph ? ' · kg pro Hantel' : ''}</div><div class="sets">${it.sets.map(st => `<span class="set${st.h ? ' h' : ''}">${esc(fmtSet(st, true))}</span>`).join('')}</div></div></button>`).join('') || '<div class="empty">Keine bestätigten Sätze.</div>'}</div>`;
+  h += `<div class="sec list">${s.items.map(it => `<button class="li" data-a="exOpen" data-id="${it.exId}"><div class="tx"><div class="t1">${esc(exName(it.exId, it.n))}</div><div class="t2">${esc(it.vn)}${it.ph ? ' · kg pro Hantel' : ''}</div><div class="sets">${it.sets.map(st => `<span class="set${st.h ? ' h' : ''}${st.pr ? ' prs' : ''}">${esc(fmtSet(st, true))}${st.pr ? ' <i class="prb">PR</i>' : ''}</span>`).join('')}</div></div></button>`).join('') || '<div class="empty">Keine bestätigten Sätze.</div>'}</div>`;
   return h;
 }
 VIEWS.session = ({ id }) => {
@@ -803,7 +816,7 @@ function drawWork() {
     if (o) { const sm = lastSummary(o); last = `<div class="last other"><div class="tx"><div class="l1"><b>Erstmals auf ${esc(varLabel(it.varId))}</b>, die Felder sind leer</div><div class="l2 mut">Nur zur Info, ${esc(varLabel(o.varId) || o.vn)} am ${fmtDate(o.s.start, false)}: ${esc(sm.line)}${sm.mode !== 'Normal' ? ' · ' + esc(sm.mode) : ''} · wird nicht übernommen</div></div></div>`; }
     else last = `<div class="last other"><div class="tx mut">Erstes Training${vids.length > 1 || it.varId !== 'std' ? ' auf diesem Gerät' : ' dieser Übung'}. Die Felder sind leer.</div></div>`;
   }
-  const chips = it.sets.map((x, i) => `<button class="sbtn${x.done ? ' done' : ''}${x.h ? ' h' : ''}${s && s.id === x.id ? ' sel' : ''}" data-a="selSet" data-id="${x.id}"><small>${x.done ? '✓ ' : ''}Satz ${i + 1}${x.h ? ' · H' : ''}</small>${x.w != null || x.r != null ? `${x.w != null ? fmtN(x.w) : '–'} × ${x.r ?? '–'}` : '<span class="mut">offen</span>'}</button>`).join('') +
+  const chips = it.sets.map((x, i) => `<button class="sbtn${x.done ? ' done' : ''}${x.h ? ' h' : ''}${s && s.id === x.id ? ' sel' : ''}" data-a="selSet" data-id="${x.id}"><small>${x.done ? '✓ ' : ''}Satz ${i + 1}${x.h ? ' · H' : ''}${x.pr ? ' <i class="prb">PR</i>' : ''}</small>${x.w != null || x.r != null ? `${x.w != null ? fmtN(x.w) : '–'} × ${x.r ?? '–'}` : '<span class="mut">offen</span>'}</button>`).join('') +
     `<button class="sbtn add${isNew ? ' sel' : ''}" data-a="selNew" aria-label="Satz hinzufügen">+</button>`;
   const setNo = isNew ? it.sets.length + 1 : it.sets.indexOf(s) + 1;
   const wLabel = ph ? 'kg pro Hantel' : e.eq === 'kg' ? 'Zusatz-kg' : e.eq === 'ma' && it.exId === 'klimmzug_assist' ? 'kg Unterstützung' : 'kg';
@@ -904,9 +917,14 @@ function confirmSet() {
   try { if (!U.ac && D.settings.sound) U.ac = new (window.AudioContext || window.webkitAudioContext)(); if (U.ac && U.ac.state === 'suspended') U.ac.resume(); } catch (e) { }
   it.draft = { w: s.w, r: s.r, h: s.h };
   it.sel = null; selSet(it);
-  if (navigator.vibrate) try { navigator.vibrate(15); } catch (x) { }
+  const pr = prCheck(it, s); s.pr = !!pr;
+  if (navigator.vibrate) try { navigator.vibrate(pr ? [60, 60, 120] : 15); } catch (x) { }
   save(); drawWork();
   const left = it.sets.filter(x => !x.done).length;
+  if (pr) {
+    const t = pr.eP ? `${fmtW(s.w)} × ${s.r} · e1RM ${fmtN(pr.e, 1)} kg (bisher ${fmtN(pr.bestE, 1)} kg)` : `${fmtW(s.w)} (bisher ${fmtW(pr.bestW)})`;
+    toast(t, { title: pr.eP ? 'Neue Bestleistung' : 'Neues Höchstgewicht', pr: true, ms: 4500 }); return;
+  }
   if (!left) { const nx = D.active.items[D.active.idx + 1]; toast(nx ? 'Übung erledigt. Weiter mit ' + exName(nx.exId) : 'Alle Sätze erledigt'); }
 }
 async function finishWork() {
@@ -917,12 +935,13 @@ async function finishWork() {
   if (!await ask('Training beenden?', `Dauer ${fmtClock(Date.now() - a.start)} · ${plS(done, 'bestätigte')}.${open ? ` ${open === 1 ? '1 nicht bestätigter Satz wird' : open + ' nicht bestätigte Sätze werden'} nicht gespeichert.` : ''}`, 'Speichern & beenden', false, 'Weiter trainieren')) return;
   const end = Date.now();
   const s = { id: a.id, planId: a.planId, dayId: a.dayId, planName: a.planName, name: a.name, start: a.start, end, dur: end - a.start,
-    items: a.items.map(it => { const e = getEx(it.exId) || {}; return { exId: it.exId, n: e.n, varId: it.varId, vn: varLabel(it.varId), eq: e.eq, g: e.g, ph: perHand(e), sets: it.sets.filter(x => x.done).map(x => ({ w: x.w ?? 0, r: x.r, h: !!x.h, p: x.h ? x.p : 0, at: x.at })) }; }).filter(i => i.sets.length) };
+    items: a.items.map(it => { const e = getEx(it.exId) || {}; return { exId: it.exId, n: e.n, varId: it.varId, vn: varLabel(it.varId), eq: e.eq, g: e.g, ph: perHand(e), sets: it.sets.filter(x => x.done).map(x => ({ w: x.w ?? 0, r: x.r, h: !!x.h, p: x.h ? x.p : 0, at: x.at, ...(x.pr ? { pr: true } : {}) })) }; }).filter(i => i.sets.length) };
   U.summary = { id: s.id, changed: a.changed, planId: a.planId, dayId: a.dayId, dayName: a.name, flow: flowOf(a) };
   D.sessions.push(s); D.sessions.sort((x, y) => x.start - y.start);
   D.active = null;
   await save();
   U.workOpen = false; $('#work').hidden = true;
+  { const t = $('#toast'); if (t) { t.hidden = true; clearTimeout(toastT); } }
   U.tab = 'training'; U.stack = [{ view: 'summary', params: { id: s.id } }]; render(); window.scrollTo(0, 0);
 }
 function flowOf(a) {
