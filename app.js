@@ -3,7 +3,7 @@
 'use strict';
 {
 const { GROUPS, EQUIP, EX, DEV, SAMPLE, PHOTO } = window.SB_DATA;
-const VERSION = '2.4.1';
+const VERSION = '2.4.2';
 const DAY = 864e5;
 
 /* ---------- Hilfsfunktionen ---------- */
@@ -563,8 +563,6 @@ VIEWS.dashboard = () => {
     <div class="hero-v">${ses.length}<span> ${ses.length === 1 ? 'Einheit' : 'Einheiten'}</span></div>
     <span class="hero-s nowrap">${fmtDate(r.from, new Date(r.from).getFullYear() !== new Date(r.to).getFullYear())} – ${fmtDate(r.to)}</span></div>
     ${st.p !== 'all' ? `<div class="hero-d ${delta > 0 ? 'up' : delta < 0 ? 'dn' : ''}"><b>${delta > 0 ? '+' : ''}${delta}</b><span>vs. vorheriger<br>Zeitraum</span></div>` : ''}</section>`;
-  // Ø Kraftzuwachs (Mittelwert der einzelnen, jeweils vergleichbaren Übungen)
-  h += avgGainCard(ses, r);
   h += `<div class="kpis">
     <div class="kpi"><div class="l">Trainingszeit</div><div class="v">${fmtHM(tot)}</div></div>
     <div class="kpi"><div class="l">Ø Dauer</div><div class="v">${ses.length ? fmtDur(tot / ses.length) : '–'}</div></div>
@@ -582,6 +580,8 @@ VIEWS.dashboard = () => {
     }
     h += `<section class="sec card"><div class="sh"><h3>Körpergewicht</h3>${lw ? `<button class="btn ghost" style="min-height:36px" data-a="weights">Alle Einträge</button>` : ''}</div>${wb}</section>`;
   }
+  // Ø Kraftzuwachs (Mittelwert der einzelnen, jeweils vergleichbaren Übungen)
+  h += avgGainCard(ses, r);
   if (!ses.length) return { title: 'Dashboard', html: h + `<div class="card empty sec">Im gewählten Zeitraum gibt es noch keine Trainings.<br>Starte ein Training unter «Training».</div>` };
   // Trainingskalender (Heatmap)
   const nW = len > 100 * DAY ? 26 : 12, today0 = dayStart(Math.min(Date.now(), r.to));
