@@ -3,7 +3,7 @@
 'use strict';
 {
 const { GROUPS, EQUIP, EX, DEV, SAMPLE, PHOTO } = window.SB_DATA;
-const VERSION = '2.4.2';
+const VERSION = '2.5.0';
 const DAY = 864e5;
 
 /* ---------- Hilfsfunktionen ---------- */
@@ -37,6 +37,8 @@ const ICO = {
   list: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>', min: '<path d="m6 9 6 6 6-6"/>',
   swap: '<path d="M7 7h12l-3-3M17 17H5l3 3"/>', info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/>',
   prev: '<path d="M15 5l-7 7 7 7"/>', next: '<path d="m9 5 7 7-7 7"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+  sport: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5l4 2.9-1.5 4.7h-5L8 10.4z"/><path d="M12 3.5v4M16 10.4l4-1.3M14.5 15.1l2.4 3.4M9.5 15.1l-2.4 3.4M8 10.4 4 9.1"/>',
+  cal: '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
   cam: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', search: '<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/>'
 };
 const ico = (n, c = 'ico') => `<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true">${ICO[n]}</svg>`;
@@ -69,7 +71,7 @@ const KV = {
 
 /* ---------- Datenmodell ---------- */
 let D = null; // persistente Daten
-const U = { tab: 'training', stack: [], lib: { q: '', g: '', e: '' }, dash: { p: '1m', from: '', to: '', sel: 'all', rate: 'w' }, photos: {}, charts: {}, sheet: null, workOpen: false, exKey: {} };
+const U = { mode: 'gym', tab: 'training', stack: [], lib: { q: '', g: '', e: '' }, dash: { p: '1m', from: '', to: '', sel: 'all', rate: 'w' }, photos: {}, charts: {}, sheet: null, workOpen: false, exKey: {} };
 
 function samplePlan() {
   return { id: uid(), name: SAMPLE.name, days: SAMPLE.days.map(d => ({ id: uid(), name: d.name, items: d.items.map(i => ({ id: uid(), ...i })) })) };
@@ -309,6 +311,8 @@ function back() { U.stack.pop(); render(); }
 function setTab(t) { U.tab = t; U.stack = []; render(); window.scrollTo(0, 0); }
 
 function render() {
+  document.body.classList.toggle('sportmode', U.mode === 'sport');
+  if (U.mode === 'sport') { renderSport(); return; }
   const top = U.stack[U.stack.length - 1];
   const v = top ? VIEWS[top.view](top.params) : VIEWS[U.tab]();
   const head = top
@@ -318,6 +322,80 @@ function render() {
   $('#tabs').innerHTML = TABS.map(([k, l, i]) => `<button data-a="tab" data-t="${k}" ${U.tab === k ? 'aria-current="page"' : ''}>${ico(i)}<span>${l}</span></button>`).join('');
   drawCharts();
   if (U.sheet) drawSheet();
+}
+
+/* ---------- Startauswahl und Sport ---------- */
+const SPORTS = { ucl: ['Champions League', 'CL'], rma: ['Real Madrid', 'RM'], f1: ['Formel 1', 'F1'], scb: ['SC Bern', 'SCB'], eht: ['Euro Hockey Tour', 'EHT'] };
+const ZH = { timeZone: 'Europe/Zurich' };
+const zhDay = t => new Date(t).toLocaleDateString('sv-SE', ZH); // JJJJ-MM-TT in Zürcher Zeit
+function showChooser() {
+  if (D && D.active) { U.mode = 'gym'; return; }
+  const q = new URLSearchParams(location.search).get('modus');
+  if (q === 'gym' || q === 'sport') { U.mode = q; render(); if (q === 'sport') loadSport(); return; }
+  let el = $('#chooser');
+  if (!el) { el = document.createElement('div'); el.id = 'chooser'; document.body.appendChild(el); }
+  el.innerHTML = `<div class="choose" role="dialog" aria-modal="true" aria-label="Bereich wählen"><p class="ch-hi">Fittrack</p>
+    <button class="ch-tile gym" data-a="pickMode" data-v="gym">${ico('train', 'ico ch-i')}<b>Gym</b><span>Pläne, Training, Fortschritt</span></button>
+    <button class="ch-tile sport" data-a="pickMode" data-v="sport">${ico('sport', 'ico ch-i')}<b>Sport</b><span>Kommende Spiele und Kalender</span></button></div>`;
+  el.hidden = false;
+}
+async function loadSport(force) {
+  if (!U.sport) { try { U.sport = await KV.get('sport'); } catch (e) { } }
+  if (U.sportLoading) return;
+  if (!force && U.sportFetched && Date.now() - U.sportFetched < 10 * 60e3) return;
+  U.sportLoading = true;
+  try {
+    const r = await fetch('sport/events.json', { cache: 'no-cache' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    U.sport = await r.json(); U.sportFetched = Date.now(); U.sportErr = null;
+    KV.set('sport', U.sport).catch(() => { });
+  } catch (e) { U.sportErr = navigator.onLine ? 'Spielplan konnte nicht geladen werden.' : 'Kein Internet. Angezeigt wird der zuletzt geladene Stand.'; }
+  U.sportLoading = false;
+  if (U.mode === 'sport') renderSport();
+}
+function calUrl() { const base = location.href.replace(/[#?].*$/, '').replace(/[^/]*$/, ''); return base.replace(/^https?:/, 'webcal:') + 'sport/fittrack-sport.ics'; }
+function renderSport() {
+  const f = U.sportF || 'all', data = U.sport;
+  const all = data && Array.isArray(data.events) ? data.events : [];
+  const nowT = Date.now();
+  const ev = all.filter(e => (f === 'all' || e.src === f || (e.also || []).includes(f)) && (e.allDay ? e.start >= zhDay(nowT) : Date.parse(e.end || e.start) > nowT - 2 * 3600e3));
+  const today = zhDay(nowT), tomorrow = zhDay(nowT + DAY);
+  let list = '', cur = '';
+  for (const e of ev.slice(0, 300)) {
+    const day = e.allDay ? e.start : zhDay(e.start);
+    if (day !== cur) {
+      if (cur) list += '</ol>';
+      const d = new Date(day + 'T12:00:00');
+      const lbl = day === today ? 'Heute' : day === tomorrow ? 'Morgen' : d.toLocaleDateString('de-CH', { weekday: 'long', day: 'numeric', month: 'long' });
+      list += `<h3 class="sp-day">${esc(lbl)}${day === today || day === tomorrow ? `<span>${esc(d.toLocaleDateString('de-CH', { weekday: 'short', day: 'numeric', month: 'numeric' }))}</span>` : ''}</h3><ol class="sp-list">`;
+      cur = day;
+    }
+    const tags = [e.src, ...(e.also || [])].filter((v, i, a) => SPORTS[v] && a.indexOf(v) === i);
+    const time = e.allDay || e.tbd ? 'offen' : new Date(e.start).toLocaleTimeString('de-CH', { ...ZH, hour: '2-digit', minute: '2-digit' });
+    list += `<li class="sp-it"><span class="sp-t${e.allDay || e.tbd ? ' tbd' : ''}">${esc(time)}</span><div class="tx"><div class="t1">${esc(e.title)}</div><div class="t2">${tags.map(t => `<i class="sp-tag ${t}">${SPORTS[t][1]}</i>`).join('')} ${esc(e.comp)}${e.venue ? ' · ' + esc(e.venue) : ''}</div></div></li>`;
+  }
+  if (cur) list += '</ol>';
+  const bad = data && data.sources ? Object.entries(data.sources).filter(([, v]) => !v.ok).map(([k]) => SPORTS[k] ? SPORTS[k][0] : k) : [];
+  const subscribed = D.settings.sportSub;
+  const h = `<div class="top"><h1>Sport</h1><button class="btn ghost" data-a="toGym">${ico('train')} Gym</button></div>
+  <section class="cal-card${subscribed ? ' done' : ''}">
+    ${subscribed ? `<div class="row"><span class="cal-ok">${ico('cal')}</span><div class="grow"><b>Kalender «Fittrack Sport» abonniert</b><div class="sm">Neue und verschobene Spiele kommen automatisch, mit Hinweis 1 Tag vorher.</div></div></div>
+      <details class="cal-help"><summary>Anleitung und Link</summary>${calHelp()}</details>`
+    : `<b class="cal-h">Alle Spiele im Apple-Kalender</b><p class="sm" style="margin:4px 0 12px">Einmal abonnieren. Danach trägt dein iPhone neue und verschobene Spiele selbst ein, jeweils mit Hinweis 1 Tag vorher.</p>
+      <a class="btn pri blk lg" href="${esc(calUrl())}" data-a="subCal">${ico('cal')} Im Kalender abonnieren</a>${calHelp()}`}
+  </section>
+  <div class="chips" style="margin-top:14px" role="group" aria-label="Filter">${[['all', 'Alle'], ...Object.entries(SPORTS).map(([k, v]) => [k, v[0]])].map(([k, l]) => `<button class="chip" data-a="sportF" data-v="${k}" aria-pressed="${f === k}">${l}</button>`).join('')}</div>
+  ${U.sportErr ? `<p class="note" role="status">${esc(U.sportErr)}</p>` : ''}
+  ${bad.length ? `<p class="note">Zuletzt nicht erreichbar: ${esc(bad.join(', '))}. Es werden die letzten bekannten Spiele gezeigt.</p>` : ''}
+  ${!data ? `<div class="card empty sec">${U.sportLoading || !U.sportErr ? 'Spielplan wird geladen …' : 'Noch kein Spielplan geladen. Öffne die Seite mit Internet.'}</div>` : ev.length ? list : `<div class="card empty sec">Keine kommenden Spiele${f === 'all' ? '' : ' für ' + esc(SPORTS[f][0])}.</div>`}
+  ${data ? `<p class="xs mut" style="text-align:center;margin-top:18px">Stand ${esc(new Date(data.updated).toLocaleString('de-CH', { ...ZH, day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }))} · Quellen: ESPN, SC Bern, Swiss Ice Hockey</p>` : ''}`;
+  $('#app').innerHTML = h;
+  $('#tabs').innerHTML = '';
+}
+function calHelp() {
+  return `<ol class="cal-steps sm"><li>Auf «Im Kalender abonnieren» tippen und «Abonnieren» bestätigen.</li><li>Im nächsten Fenster <b>«Hinweise entfernen» ausschalten</b>, sonst zeigt das iPhone die Erinnerung 1 Tag vorher nicht an.</li><li>Auf «Hinzufügen» tippen. Der Kalender heisst «Fittrack Sport».</li></ol>
+  <p class="xs mut" style="margin:6px 0 0">Funktioniert der Knopf nicht: Link kopieren und in der Kalender-App unter Kalender → Kalender hinzufügen → Kalenderabonnement einfügen.</p>
+  <button class="btn ghost" style="min-height:36px;padding:0" data-a="copyCal">Link kopieren</button>`;
 }
 
 /* ---------- Ansicht: Training / Pläne ---------- */
@@ -340,7 +418,7 @@ VIEWS.training = () => {
     h += `</div>`;
   }
   h += `<div class="stack sec"><button class="btn blk lg" data-a="newPlan">${ico('plus')} Neuer Plan</button><button class="btn blk lg ghost" data-a="startFree">Freies Training ohne Plan starten</button></div>`;
-  return { title: 'Training', html: h };
+  return { title: 'Training', right: `<button class="btn ghost" data-a="toSport">${ico('sport')} Sport</button>`, html: h };
 };
 
 VIEWS.plan = ({ id }) => {
@@ -1105,6 +1183,12 @@ const A = {
   exPrev: () => { if (D.active.idx > 0) { D.active.idx--; save(); drawWork(); } },
   exNext: () => { if (D.active.idx < D.active.items.length - 1) { D.active.idx++; save(); drawWork(); } },
   noop: () => { },
+  pickMode: d => { U.mode = d.v; const el = $('#chooser'); if (el) el.hidden = true; U.stack = []; if (d.v === 'gym') U.tab = 'training'; render(); window.scrollTo(0, 0); if (d.v === 'sport') loadSport(); },
+  toSport: () => { U.mode = 'sport'; render(); window.scrollTo(0, 0); loadSport(); },
+  toGym: () => { U.mode = 'gym'; U.stack = []; U.tab = 'training'; render(); window.scrollTo(0, 0); },
+  sportF: d => { U.sportF = d.v; renderSport(); },
+  subCal: () => { D.settings.sportSub = true; save(); setTimeout(() => { if (U.mode === 'sport') renderSport(); }, 800); },
+  copyCal: async () => { const u = calUrl(); try { await navigator.clipboard.writeText(u); toast('Link kopiert'); } catch (e) { toast(u, { ms: 8000 }); } },
   weigh: d => weighSheet(null, d.sid), weighEdit: d => weighSheet(d.id), weights: () => { U.hist = 'w'; setTab('verlauf'); },
   histSeg: d => { U.hist = d.v; render(); },
   theme: d => { D.settings.theme = d.v; applyTheme(); save(); render(); },
@@ -1231,6 +1315,10 @@ function vv() {
 document.addEventListener('focusin', () => setTimeout(vv, 0));
 document.addEventListener('focusout', () => setTimeout(vv, 60));
 if (window.visualViewport) { visualViewport.addEventListener('resize', vv); visualViewport.addEventListener('scroll', vv); }
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') U.hiddenAt = Date.now();
+  else if (U.hiddenAt && Date.now() - U.hiddenAt > 15 * 60e3 && D && !D.active && !U.workOpen) { showChooser(); if (U.mode === 'sport') loadSport(true); }
+});
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && D) save(); else if (D && D.active) { for (const el of document.querySelectorAll('[data-tm]')) el.textContent = fmtClock(Date.now() - D.active.start); } });
 window.addEventListener('pagehide', () => { if (D) save(); });
 
@@ -1253,7 +1341,8 @@ async function boot() {
   if (!d) await save();
   try { U.photos = (await KV.get('photos')) || {}; } catch (e) { U.photos = {}; }
   render(); vv();
-  if (D.active) { openWork(); toast('Training wiederhergestellt · gestartet ' + fmtTime(D.active.start)); }
+  if (D.active) { U.mode = 'gym'; openWork(); toast('Training wiederhergestellt · gestartet ' + fmtTime(D.active.start)); }
+  else showChooser();
   if (navigator.storage && navigator.storage.persist) {
     try { const p = await navigator.storage.persisted() || await navigator.storage.persist(); U.persist = p; } catch (e) { }
   }
