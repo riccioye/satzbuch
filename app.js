@@ -3,7 +3,7 @@
 'use strict';
 {
 const { GROUPS, EQUIP, EX, DEV, SAMPLE, PHOTO } = window.SB_DATA;
-const VERSION = '2.8.0';
+const VERSION = '2.8.1';
 const DAY = 864e5;
 
 /* ---------- Hilfsfunktionen ---------- */
@@ -568,26 +568,35 @@ async function pushSync(force) {
       if (!r.ok) throw new Error('HTTP ' + r.status);
       Object.assign(P, { hash: h, synced: Date.now(), n: items.length, err: null });
     }
-  } catch (e) { P.err = navigator.onLine ? 'Abgleich mit dem Server fehlgeschlagen. Wird wiederholt.' : 'Offline. Der Abgleich wird nachgeholt.'; }
+  } catch (e) { P.err = navigator.onLine ? 'Abgleich mit dem Server fehlgeschlagen (' + (e.message || e) + '). Wird wiederholt.' : 'Offline. Der Abgleich wird nachgeholt.'; }
   await KV.set('push', P);
   if (U.mode === 'life' && !U.sheet && U.lfView === 'tasks') renderLife();
 }
-async function pushOn() {
+function pushOn() {
   if (!pushReady() || !standalone()) { ask('Push einschalten', 'Das geht nur in der installierten App: Fittrack über das Symbol auf dem Home-Bildschirm öffnen (iOS 16.4 oder neuer).', 'OK', false, ''); return; }
-  let perm = Notification.permission;
-  try { if (perm === 'default') perm = await Notification.requestPermission(); } catch (e) { }
-  if (perm !== 'granted') { ask('Mitteilungen sind aus', 'Erlaube sie unter iOS-Einstellungen → Mitteilungen → Fittrack und versuch es nochmals.', 'OK', false, ''); renderLife(); return; }
+  if (Notification.permission === 'denied') { ask('Mitteilungen sind aus', 'Erlaube sie unter iOS-Einstellungen → Mitteilungen → Fittrack und versuch es nochmals.', 'OK', false, ''); return; }
+  const reg = U.swReg;
+  if (!reg) { ask('Noch nicht bereit', 'Fittrack lädt gerade. Versuch es in ein paar Sekunden nochmals.', 'OK', false, ''); return; }
+  // Safari verlangt, dass subscribe() direkt beim Tippen aufgerufen wird; es fragt dabei selbst nach der Erlaubnis.
+  const opts = { userVisibleOnly: true, applicationServerKey: unb64u(VAPID_PUB) };
+  pushOnRest(reg.pushManager.subscribe(opts));
+}
+async function pushOnRest(subP) {
   try {
-    const reg = await navigator.serviceWorker.ready;
-    const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64u(VAPID_PUB) });
-    if (!sub) throw new Error('kein Abo');
+    const sub = await subP;
+    if (!sub) throw new Error('Kein Push-Abo erhalten');
     const id = (U.push && U.push.id) || [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
     U.push = { on: true, id, since: Date.now() };
     if (D.life.calAlarm !== false) { D.life.calAlarm = false; save(); }
     await pushSync(true);
     if (U.push.err) { toast(U.push.err); renderLife(); return; }
     renderLife(); pushTest();
-  } catch (e) { ask('Push konnte nicht eingeschaltet werden', esc(e.message || String(e)), 'OK', false, ''); }
+  } catch (e) {
+    const msg = (e && (e.name ? e.name + ': ' : '') + (e.message || '')) || String(e);
+    U.push = { ...(U.push || {}), on: false, err: 'Einschalten fehlgeschlagen: ' + msg }; KV.set('push', U.push);
+    renderLife();
+    ask('Push konnte nicht eingeschaltet werden', esc(Notification.permission === 'denied' ? 'Mitteilungen sind nicht erlaubt. Einschalten unter iOS-Einstellungen → Mitteilungen → Fittrack.' : msg), 'OK', false, '');
+  }
 }
 async function pushOff() {
   const P = U.push; if (!P) return;
@@ -714,7 +723,8 @@ function pushCard() {
     body = `<div class="sm mut">${!ready || perm === 'none' ? 'Verfügbar in der installierten App vom Home-Bildschirm (ab iOS 16.4).' : perm === 'denied' ? 'Mitteilungen sind aus. Einschalten unter iOS-Einstellungen → Mitteilungen → Fittrack.' : 'Erinnerungen und die Wochenplanung kommen als Mitteilung aufs iPhone, auch wenn Fittrack geschlossen ist.'}</div>${P.err ? `<p class="note lf-err" role="status">${esc(P.err)}</p>` : ''}`;
     btn = `<button class="btn pri blk lg" data-a="lfPushOn">${ico('bell')} Push einschalten</button>`;
   }
-  return `<section class="card sec lf-box"><div class="row"><span class="lf-ic ${P.on ? 'teal' : 'gray'}">${ico('bell')}</span><div class="grow"><b>Push-Mitteilungen</b>${body}</div></div>${btn}</section>`;
+  const diag = [['Version', VERSION], ['Vom Home-Bildschirm', standalone() ? 'ja' : 'nein'], ['Push im Browser', ready ? 'ja' : 'nein'], ['Mitteilungen', { granted: 'erlaubt', denied: 'abgelehnt', default: 'noch nicht gefragt', none: 'nicht verfügbar' }[perm] || perm], ['Service Worker', U.swReg ? 'bereit' : 'nicht bereit'], ['Server-Abgleich', P.synced ? new Date(P.synced).toLocaleString('de-CH') : '–']];
+  return `<section class="card sec lf-box"><div class="row"><span class="lf-ic ${P.on ? 'teal' : 'gray'}">${ico('bell')}</span><div class="grow"><b>Push-Mitteilungen</b>${body}</div></div>${btn}<details class="cal-help"><summary>Technische Details</summary><dl class="kv sm" style="margin-top:8px">${diag.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl></details></section>`;
 }
 function lfRow(t, sub) {
   const c = LCAT[t.cat] || LCAT.sonst;
@@ -1837,7 +1847,8 @@ async function boot() {
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     const hadCtrl = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadCtrl && !U.reloading) { U.reloading = true; save().then(() => location.reload()); } });
-    navigator.serviceWorker.register('sw.js').catch(() => { });
+    navigator.serviceWorker.register('sw.js').then(r => { U.swReg = r; }).catch(() => { });
+    navigator.serviceWorker.ready.then(r => { U.swReg = r; if (U.mode === 'life' && U.lfView === 'tasks' && !U.sheet) renderLife(); }).catch(() => { });
     pushSync();
   }
 }
