@@ -29,14 +29,18 @@ export async function encrypt(payload, p256dh, auth) {
   return concat(salt, rs, new Uint8Array([asPub.length]), asPub, ct);
 }
 
-// VAPID-Kopfzeile (RFC 8292)
+// VAPID-Kopfzeile (RFC 8292), pro Push-Dienst zwischengespeichert (spart Rechenzeit)
+const VC = new Map();
 export async function vapid(endpoint, env) {
   const aud = new URL(endpoint).origin, now = Math.floor(Date.now() / 1000);
+  const c = VC.get(aud); if (c && c.exp - now > 3600) return c.h;
   const head = b64u(enc.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
   const body = b64u(enc.encode(JSON.stringify({ aud, exp: now + 12 * 3600, sub: env.VAPID_SUB })));
   const key = await crypto.subtle.importKey('jwk', JSON.parse(env.VAPID_PRIVATE), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
   const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, enc.encode(head + '.' + body));
-  return `vapid t=${head}.${body}.${b64u(sig)}, k=${env.VAPID_PUBLIC}`;
+  const h = `vapid t=${head}.${body}.${b64u(sig)}, k=${env.VAPID_PUBLIC}`;
+  VC.set(aud, { h, exp: now + 12 * 3600 });
+  return h;
 }
 
 export async function sendPush(sub, msg, env) {
@@ -128,6 +132,19 @@ async function sportEvents(env) {
     const j = await r.json(); return Array.isArray(j.events) ? j.events : [];
   } catch (e) { return []; }
 }
+// Mehrere fällige Mitteilungen derselben Minute zu einer zusammenfassen (Rechenzeit-Grenze, weniger Lärm)
+export function bundle(due) {
+  if (due.length <= 2) return due;
+  const sp = due.filter(x => x.g && x.g.startsWith('sp-')), other = due.filter(x => !(x.g && x.g.startsWith('sp-')));
+  const out = [...other];
+  if (sp.length === 1) out.push(sp[0]);
+  else if (sp.length > 1) {
+    const when = (sp[0].b.split(' · ').slice(0, 2).join(' · '));
+    out.push({ t: `${sp.length} Spiele · ${when}`, b: sp.map(x => x.t).join(' · ').slice(0, 230), g: 'sp-bundle-' + sp[0].g, u: './?modus=sport' });
+  }
+  if (out.length > 3) return [{ t: `${out.length} Erinnerungen`, b: out.map(x => x.t).join(' · ').slice(0, 230), g: 'bundle-' + (out[0].g || ''), u: out[0].u }];
+  return out;
+}
 export function sportDue(events, pref, minute) {
   if (!pref || !pref.comps || !pref.comps.length) return [];
   return events.filter(e => !e.allDay && !e.tbd && [e.src, ...(e.also || [])].some(c => pref.comps.includes(c)) && Math.floor((Date.parse(e.start) - pref.lead * 60000) / 60000) * 60000 === minute)
@@ -135,17 +152,20 @@ export function sportDue(events, pref, minute) {
 }
 export async function tick(env, t) {
   const minute = Math.floor(t / 60000) * 60000;
-  const idx = await index(env); let gone = false, events = null;
+  const idx = await index(env); let gone = false, events = null; const log = [];
   for (const id of idx) {
     const rec = await env.PUSH.get('d:' + id, 'json'); if (!rec) continue;
     let due = rec.items.filter(x => x.at === minute);
     if (rec.sport && rec.sport.comps && rec.sport.comps.length) { if (!events) events = await sportEvents(env); due = due.concat(sportDue(events, rec.sport, minute)); }
+    due = bundle(due);
     for (const it of due) {
       try {
         const r = await sendPush(rec.sub, it, env);
+        log.push({ at: minute, d: id.slice(0, 6), g: String(it.g || '').slice(0, 40), s: r.status });
         if (r.status === 404 || r.status === 410) { await env.PUSH.delete('d:' + id); gone = true; break; }
       } catch (e) { }
     }
   }
+  if (log.length) { const old = (await env.PUSH.get('log', 'json')) || []; await env.PUSH.put('log', JSON.stringify(old.concat(log).slice(-40))); }
   if (gone) { const keep = []; for (const id of idx) if (await env.PUSH.get('d:' + id)) keep.push(id); await env.PUSH.put('index', JSON.stringify(keep)); }
 }

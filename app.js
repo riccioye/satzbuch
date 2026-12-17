@@ -3,7 +3,7 @@
 'use strict';
 {
 const { GROUPS, EQUIP, EX, DEV, SAMPLE, PHOTO } = window.SB_DATA;
-const VERSION = '3.1.0';
+const VERSION = '3.1.1';
 const DAY = 864e5;
 
 /* ---------- Hilfsfunktionen ---------- */
@@ -353,7 +353,7 @@ function chooserHtml() {
     <button class="ch-tile life" data-a="pickMode" data-v="life">${ico('life', 'ico ch-i')}<b>Life</b><span>Aufgaben, Wochenplan, Erinnerungen</span></button></div>`;
 }
 function showChooser(force) {
-  if (D && D.active) { U.mode = 'gym'; return; }
+  if (D && D.active && !force) { U.mode = 'gym'; return; }
   const q = new URLSearchParams(location.search).get('modus');
   if (!force && (q === 'gym' || q === 'sport' || q === 'life')) { U.mode = q; render(); if (q === 'sport') loadSport(); return; }
   let el = $('#chooser');
@@ -1933,7 +1933,7 @@ const A = {
       else toast('Fittrack ist aktuell (' + VERSION + ')');
     } catch (e) { toast('Update-Prüfung fehlgeschlagen'); }
   },
-  wipe: async () => { if (!await ask('Alle Daten löschen?', 'Pläne, Trainings, Geräte-Einstellungen und Fotos werden von diesem Gerät entfernt. Exportiere vorher eine Sicherung.', 'Endgültig löschen', true)) return; D = fresh(); U.photos = {}; applyTheme(); await save(); await savePhotos(); U.stack = []; render(); },
+  wipe: async () => { if (!await ask('Alle Daten löschen?', 'Pläne, Trainings, Aufgaben, Geräte-Einstellungen und Fotos werden von diesem Gerät entfernt.' + (U.bk && U.bk.on ? ' Die automatische Sicherung wird pausiert, damit die Sicherungen auf dem Server erhalten bleiben.' : ' Exportiere vorher eine Sicherung.'), 'Endgültig löschen', true)) return; if (U.bk && U.bk.on) { U.bk = { on: false, code: U.bk.code, paused: true }; await KV.set('backup', U.bk); } D = fresh(); U.photos = {}; applyTheme(); await save(); await savePhotos(); U.stack = []; render(); },
   // Training
   workMin: closeWork, workList: () => openSheet(workSheetList), details: (d, el, ev) => { if (ev.target.closest('.wtop')) return; openSheet(workSheetDetails); },
   workAdd: () => pickExercise('Übung hinzufügen', addItem), workReplace: () => pickExercise('Übung ersetzen (nur diese Einheit)', replaceCur),
@@ -2157,7 +2157,7 @@ document.addEventListener('focusout', () => setTimeout(vv, 60));
 if (window.visualViewport) { visualViewport.addEventListener('resize', vv); visualViewport.addEventListener('scroll', vv); }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') U.hiddenAt = Date.now();
-  else if (U.hiddenAt && Date.now() - U.hiddenAt > 15 * 60e3 && D && !D.active && !U.workOpen) { showChooser(); if (U.mode === 'sport') loadSport(true); }
+  else if (U.hiddenAt && Date.now() - U.hiddenAt > 15 * 60e3 && D && !D.active && !U.workOpen) { closeSheet(); showChooser(true); if (U.mode === 'sport') loadSport(true); }
 });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && D) save(); else if (D && D.active) { for (const el of document.querySelectorAll('[data-tm]')) el.textContent = fmtClock(Date.now() - D.active.start); } });
 window.addEventListener('pagehide', () => { if (D) save(); });
