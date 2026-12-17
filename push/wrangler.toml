@@ -1,0 +1,17 @@
+name = "fittrack-push"
+main = "worker.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+VAPID_PUBLIC = "BCVp6qKpuianIZKx4EcWxGz5Uhm1zY0culQIBZzyIvg00dj2l9YFtTkNFDjHVpTWaQWFFZipEhJSxwqVACvU80c"
+VAPID_SUB = "https://riccioye.github.io/satzbuch/"
+ORIGINS = "https://riccioye.github.io,http://localhost:8765"
+# VAPID_PRIVATE ist ein Secret (wrangler secret put VAPID_PRIVATE).
+
+[[kv_namespaces]]
+binding = "PUSH"
+id = "765972e41e6c49f28a0a8a9b1a4fb5f6"

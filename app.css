@@ -693,3 +693,6 @@ input[type=time].inp{font-size:16px;padding:0 10px;-webkit-appearance:none;appea
 @media (prefers-reduced-motion:reduce){.lf-ring .fg,.lf-chk span,.lf-card{transition:none}}
 @media (max-width:400px){.lf-banner{grid-template-columns:42px minmax(0,1fr)}.lf-banner .btn{grid-column:1/-1}}
 .lf-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.lf-on{display:flex;align-items:center;gap:6px;color:var(--teal);font-size:15px;margin:4px 0 2px}
+.lf-on .ico{width:18px;height:18px;stroke-width:2.6}
+.lf-err{color:var(--warn);margin:8px 0 0}

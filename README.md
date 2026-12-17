@@ -34,5 +34,15 @@ Aufgaben und Wochenplanung, gespeichert lokal wie die Trainingsdaten (`D.life`, 
 - **Aufgaben:** einmalig (Datum) oder wiederkehrend (Wochentage, jede bis alle 4 Wochen), optional mit fixer Uhrzeit, Dauer und mehreren Erinnerungen.
 - **Wochenplanung:** Gym-Zeiten für die nächste Woche festlegen; Erinnerung an einem wählbaren Tag (Standard: Sonntag 18:00).
 - **Kalender:** Nur Aufgaben mit Uhrzeit. «Übernehmen» erzeugt eine `.ics`-Datei (Zeitzone Europe/Zurich, RRULE für Wiederholungen, VALARM pro Erinnerung), die das iPhone mit «Alle hinzufügen» importiert. Die Erinnerungen kommen dann als normale Kalender-Mitteilungen, auch wenn Fittrack geschlossen ist.
-- **Mitteilungen der App:** nur solange Fittrack geöffnet ist (iOS erlaubt Web-Apps ohne Server keine geplanten Mitteilungen). Das App-Symbol zeigt die offenen Aufgaben von heute.
+- **Push-Mitteilungen:** In «Aufgaben» → «Push einschalten» (nur in der installierten App, ab iOS 16.4). Fittrack schickt dann die Erinnerungen der nächsten 60 Tage und die Wochenplanung an den Push-Server; bei jeder Änderung und beim Öffnen wird abgeglichen. Erledigte Aufgaben lösen nichts aus. Mit Push enthält die Kalenderdatei standardmässig keine Hinweise, damit nichts doppelt kommt.
+- Ohne Push meldet sich Fittrack nur, solange die App geöffnet ist. Das App-Symbol zeigt die offenen Aufgaben von heute.
 - Wird im Gym ein Training abgeschlossen, hakt Fittrack das geplante Training von heute ab.
+
+## Push-Server (`push/`)
+
+Cloudflare Worker `fittrack-push` (Gratis-Tarif) unter `https://fittrack-push.fittrack-1cff09.workers.dev`.
+
+- `POST /sync` speichert pro Gerät (zufällige ID) die Push-Adresse und die geplanten Erinnerungen in KV. `POST /test` schickt eine Test-Mitteilung, `POST /off` meldet das Gerät ab. Nur Anfragen von `riccioye.github.io` werden angenommen.
+- Ein Cron-Trigger läuft jede Minute und sendet die fälligen Erinnerungen als Web-Push (VAPID nach RFC 8292, Verschlüsselung aes128gcm nach RFC 8291, nur Web-Crypto, keine Abhängigkeiten). Abgelaufene Abos (404/410) werden entfernt.
+- Der private VAPID-Schlüssel ist ein Worker-Secret (`VAPID_PRIVATE`), der öffentliche steht in `wrangler.toml` und in `app.js`.
+- Aktualisieren: `cd push && npx wrangler deploy` (braucht einen Cloudflare-API-Token mit «Edit Cloudflare Workers»).

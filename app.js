@@ -3,7 +3,7 @@
 'use strict';
 {
 const { GROUPS, EQUIP, EX, DEV, SAMPLE, PHOTO } = window.SB_DATA;
-const VERSION = '2.7.0';
+const VERSION = '2.8.0';
 const DAY = 864e5;
 
 /* ---------- Hilfsfunktionen ---------- */
@@ -114,6 +114,7 @@ let saveChain = Promise.resolve();
 function save() {
   const snap = JSON.parse(JSON.stringify(D));
   saveChain = saveChain.then(() => KV.set('data', snap)).catch(e => toast('Speichern fehlgeschlagen: ' + e.message));
+  if (typeof pushSoon === 'function') pushSoon();
   return saveChain;
 }
 let saveT = 0;
@@ -487,14 +488,14 @@ function lifeIcs(p) {
   for (const t of p.list) {
     const day = t.kind === 'once' ? t.date : firstOcc(t);
     out.push(...icsEvent({
-      uid: t.id + '@fittrack-life', seq: t.nseq ?? t.seq, title: t.title, start: parseDay(day) + hm(t.time), dur: t.dur, rem: t.rem, note: t.note, cat: (LCAT[t.cat] || LCAT.sonst)[0],
+      uid: t.id + '@fittrack-life', seq: t.nseq ?? t.seq, title: t.title, start: parseDay(day) + hm(t.time), dur: t.dur, rem: D.life.calAlarm === false ? [] : t.rem, note: t.note, cat: (LCAT[t.cat] || LCAT.sonst)[0],
       rrule: t.kind === 'repeat' ? `FREQ=WEEKLY;WKST=MO${t.every > 1 ? ';INTERVAL=' + t.every : ''};BYDAY=${WORDER.filter(d => t.days.includes(d)).map(d => BYDAY[d]).join(',')}` : null
     }));
   }
   if (p.plan) {
     const P = D.life.plan, today = isoDay(Date.now());
     let s = today; while (wdOf(s) !== P.day) s = addDays(s, 1);
-    out.push(...icsEvent({ uid: 'wochenplanung@fittrack-life', seq: P.nseq ?? P.seq, title: 'Nächste Woche planen: Gym-Zeiten festlegen', start: parseDay(s) + hm(P.time), dur: 15, rem: P.rem, note: 'Fittrack öffnen → Life → «Nächste Woche planen».', rrule: 'FREQ=WEEKLY;BYDAY=' + BYDAY[P.day] }));
+    out.push(...icsEvent({ uid: 'wochenplanung@fittrack-life', seq: P.nseq ?? P.seq, title: 'Nächste Woche planen: Gym-Zeiten festlegen', start: parseDay(s) + hm(P.time), dur: 15, rem: D.life.calAlarm === false ? [] : P.rem, note: 'Fittrack öffnen → Life → «Nächste Woche planen».', rrule: 'FREQ=WEEKLY;BYDAY=' + BYDAY[P.day] }));
   }
   out.push('END:VCALENDAR');
   return out.map(icsFold).join('\r\n') + '\r\n';
@@ -525,6 +526,80 @@ async function lifeCal(share, all) {
   toast(`${p.n} ${p.n === 1 ? 'Termin' : 'Termine'} bereit. Im Kalender auf «Alle hinzufügen» tippen.`, { ms: 5000 });
 }
 
+/* Push-Mitteilungen über den Fittrack-Server (Cloudflare Worker) */
+const PUSH_API = 'https://fittrack-push.fittrack-1cff09.workers.dev';
+const VAPID_PUB = 'BCVp6qKpuianIZKx4EcWxGz5Uhm1zY0culQIBZzyIvg00dj2l9YFtTkNFDjHVpTWaQWFFZipEhJSxwqVACvU80c';
+const PUSH_DAYS = 60;
+const unb64u = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); const b = atob(s + '='.repeat((4 - s.length % 4) % 4)); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+const hashStr = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+const pushReady = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const standalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+// Alle Erinnerungen der nächsten 60 Tage (ohne erledigte), dazu die Wochenplanung, solange die Woche danach leer ist
+function pushItems() {
+  const L = D.life, now = Date.now() + 30e3, today = isoDay(Date.now()), out = [];
+  for (let i = 0; i < PUSH_DAYS; i++) {
+    const day = addDays(today, i);
+    for (const o of occs(day)) {
+      if (!o.t.time || o.done) continue;
+      for (const m of o.t.rem || []) {
+        const at = occStart(o) - m * 60e3; if (at <= now) continue;
+        const when = m >= 720 ? `${day === addDays(isoDay(at), 1) ? 'Morgen' : WD[wdOf(day)] + ', ' + dShort(day)} um ${o.t.time} Uhr` : m ? `In ${fmtRem(m, true)} · ${o.t.time} Uhr` : `Jetzt · ${o.t.time} Uhr`;
+        out.push({ at, t: o.t.title, b: when, g: o.k + ':' + m });
+      }
+    }
+    if (L.plan.on && wdOf(day) === L.plan.day) {
+      const at = parseDay(day) + hm(L.plan.time), nx = addDays(monOf(day), 7);
+      if (at > now && !gymTasks(nx).length) out.push({ at, t: 'Nächste Woche planen', b: `Leg deine Gym-Zeiten für KW ${kwOf(nx)} fest.`, g: 'plan-' + day });
+    }
+  }
+  return out.sort((a, b) => a.at - b.at).slice(0, 1000);
+}
+let pushT = 0;
+const pushSoon = () => { if (U.push && U.push.on) { clearTimeout(pushT); pushT = setTimeout(() => pushSync(), 2500); } };
+async function pushSync(force) {
+  const P = U.push; if (!P || !P.on || !D || !D.life) return;
+  const items = pushItems(), h = hashStr(JSON.stringify(items));
+  if (!force && h === P.hash && Date.now() - (P.synced || 0) < 12 * 3600e3) return;
+  try {
+    const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+    if (!sub) { P.on = false; P.err = 'Das iPhone hat Push beendet. Bitte wieder einschalten.'; }
+    else {
+      const r = await fetch(PUSH_API + '/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: P.id, sub: sub.toJSON(), items }) });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      Object.assign(P, { hash: h, synced: Date.now(), n: items.length, err: null });
+    }
+  } catch (e) { P.err = navigator.onLine ? 'Abgleich mit dem Server fehlgeschlagen. Wird wiederholt.' : 'Offline. Der Abgleich wird nachgeholt.'; }
+  await KV.set('push', P);
+  if (U.mode === 'life' && !U.sheet && U.lfView === 'tasks') renderLife();
+}
+async function pushOn() {
+  if (!pushReady() || !standalone()) { ask('Push einschalten', 'Das geht nur in der installierten App: Fittrack über das Symbol auf dem Home-Bildschirm öffnen (iOS 16.4 oder neuer).', 'OK', false, ''); return; }
+  let perm = Notification.permission;
+  try { if (perm === 'default') perm = await Notification.requestPermission(); } catch (e) { }
+  if (perm !== 'granted') { ask('Mitteilungen sind aus', 'Erlaube sie unter iOS-Einstellungen → Mitteilungen → Fittrack und versuch es nochmals.', 'OK', false, ''); renderLife(); return; }
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64u(VAPID_PUB) });
+    if (!sub) throw new Error('kein Abo');
+    const id = (U.push && U.push.id) || [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+    U.push = { on: true, id, since: Date.now() };
+    if (D.life.calAlarm !== false) { D.life.calAlarm = false; save(); }
+    await pushSync(true);
+    if (U.push.err) { toast(U.push.err); renderLife(); return; }
+    renderLife(); pushTest();
+  } catch (e) { ask('Push konnte nicht eingeschaltet werden', esc(e.message || String(e)), 'OK', false, ''); }
+}
+async function pushOff() {
+  const P = U.push; if (!P) return;
+  try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (e) { }
+  try { await fetch(PUSH_API + '/off', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: P.id }) }); } catch (e) { }
+  U.push = { on: false, id: P.id }; await KV.set('push', U.push); renderLife(); toast('Push ausgeschaltet');
+}
+async function pushTest() {
+  try { const r = await fetch(PUSH_API + '/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: U.push.id }) }); toast(r.ok ? 'Test-Mitteilung gesendet' : 'Test fehlgeschlagen (' + r.status + ')'); }
+  catch (e) { toast('Server nicht erreichbar'); }
+}
+
 /* Mitteilungen (solange Fittrack offen ist) und App-Symbol */
 let lfLast = Date.now();
 async function lfNotify(title, body, tag) {
@@ -542,6 +617,7 @@ function lifeTick() {
   if (!D || !D.life) return;
   const L = D.life, now = Date.now(), from = Math.max(lfLast, now - 10 * 60e3), today = isoDay(now);
   lfLast = now;
+  if (U.push && U.push.on) { lifeBadge(); return; } // Push übernimmt
   for (const day of [today, addDays(today, 1), addDays(today, 2)]) for (const o of occs(day)) {
     if (!o.t.time || o.done) continue;
     for (const m of o.t.rem || []) { const at = occStart(o) - m * 60e3; if (at > from && at <= now) lfNotify(o.t.title, (m ? fmtRem(m, true) + ' bis zum Start · ' : 'Jetzt · ') + o.t.time + ' Uhr', o.k + ':' + m); }
@@ -627,6 +703,19 @@ function lifeWeek(today) {
   }).join('')}</div>`;
   return h;
 }
+function pushCard() {
+  const P = U.push || {}, ready = pushReady(), perm = 'Notification' in window ? Notification.permission : 'none';
+  let body, btn = '';
+  if (P.on) {
+    const last = P.synced ? new Date(P.synced).toLocaleString('de-CH', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '–';
+    body = `<b class="lf-on">${ico('check')} Aktiv auf diesem Gerät</b><div class="sm mut">Fittrack meldet sich zu jeder Erinnerung, auch wenn die App geschlossen ist. ${P.n != null ? `${P.n} ${P.n === 1 ? 'Erinnerung' : 'Erinnerungen'} für die nächsten ${PUSH_DAYS} Tage geplant · abgeglichen ${esc(last)}.` : ''}</div>${P.err ? `<p class="note lf-err" role="status">${esc(P.err)}</p>` : ''}`;
+    btn = `<div class="lf-two"><button class="btn" data-a="lfPushTest">Test senden</button><button class="btn dng" data-a="lfPushOff">Ausschalten</button></div>`;
+  } else {
+    body = `<div class="sm mut">${!ready || perm === 'none' ? 'Verfügbar in der installierten App vom Home-Bildschirm (ab iOS 16.4).' : perm === 'denied' ? 'Mitteilungen sind aus. Einschalten unter iOS-Einstellungen → Mitteilungen → Fittrack.' : 'Erinnerungen und die Wochenplanung kommen als Mitteilung aufs iPhone, auch wenn Fittrack geschlossen ist.'}</div>${P.err ? `<p class="note lf-err" role="status">${esc(P.err)}</p>` : ''}`;
+    btn = `<button class="btn pri blk lg" data-a="lfPushOn">${ico('bell')} Push einschalten</button>`;
+  }
+  return `<section class="card sec lf-box"><div class="row"><span class="lf-ic ${P.on ? 'teal' : 'gray'}">${ico('bell')}</span><div class="grow"><b>Push-Mitteilungen</b>${body}</div></div>${btn}</section>`;
+}
 function lfRow(t, sub) {
   const c = LCAT[t.cat] || LCAT.sonst;
   return `<li><button class="lf-row" data-a="lfEdit" data-id="${t.id}" style="--c:${c[1]}"><span class="lf-dot"></span><span class="grow"><b>${esc(t.title)}</b><span class="sm mut">${sub}</span></span>${t.time && t.cal === calSig(t) ? ico('cal', 'ico lf-in') : ''}${ico('chev', 'ico mut')}</button></li>`;
@@ -642,14 +731,14 @@ function lifeTasks(today) {
     <label class="lf-sw"><input type="checkbox" role="switch" data-c="lfPlanOn" ${P.on ? 'checked' : ''}><span class="grow"><b>Erinnerung</b><small>${P.on ? `Jeden ${WLONG[P.day]} um ${esc(P.time)} Uhr` : 'Aus'}</small></span></label>
     ${P.on ? `<div class="lf-two"><label class="field"><span>Tag</span><select class="inp" data-c="lfPlanDay">${WORDER.map(d => `<option value="${d}" ${d === P.day ? 'selected' : ''}>${WLONG[d]}</option>`).join('')}</select></label><label class="field"><span>Uhrzeit</span><input class="inp" type="time" data-c="lfPlanTime" value="${esc(P.time)}"></label></div>` : ''}
     <button class="btn pri blk lg" data-a="lfPlan" data-w="${next}">Trainings für KW ${kwOf(next)} planen</button></section>
-  <section class="card sec lf-box"><div class="row"><span class="lf-ic teal">${ico('cal')}</span><div class="grow"><b>Apple-Kalender</b><div class="sm mut">Aufgaben mit fixer Uhrzeit kommen samt Erinnerungen in den Kalender. Das iPhone meldet sich dann auch, wenn Fittrack geschlossen ist.</div></div></div>
+  ${pushCard()}
+  <section class="card sec lf-box"><div class="row"><span class="lf-ic teal">${ico('cal')}</span><div class="grow"><b>Apple-Kalender</b><div class="sm mut">Aufgaben mit fixer Uhrzeit als Termine in den Kalender übernehmen.</div></div></div>
+    <label class="lf-sw"><input type="checkbox" role="switch" data-c="lfCalAlarm" ${L.calAlarm !== false ? 'checked' : ''}><span class="grow"><b>Hinweise im Kalender</b><small>${L.calAlarm !== false ? 'Termine kommen mit Erinnerungen' : 'Nur die Termine, Erinnerungen kommen per Push'}</small></span></label>
     <p class="lf-stat">${pend.n ? `<b>${pend.n}</b> ${pend.n === 1 ? 'Termin ist' : 'Termine sind'} neu oder geändert` : `${ico('check')} Alles im Kalender`}</p>
     <div class="lf-two"><button class="btn pri" data-a="lfCal" ${pend.n ? '' : 'disabled'}>Übernehmen</button><button class="btn" data-a="lfCal" data-share="1" ${pend.n ? '' : 'disabled'}>Als Datei teilen</button></div>
     <details class="cal-help"><summary>So funktioniert es</summary><ol class="cal-steps sm"><li>Auf «Übernehmen» tippen. Das iPhone zeigt die Termine an.</li><li>«Alle hinzufügen» wählen und den Kalender aussuchen.</li><li>Öffnet sich nichts: «Als Datei teilen» → «In Dateien sichern», dann die Datei in der Dateien-App antippen.</li></ol>
     <p class="xs mut" style="margin:6px 0 0">Wiederkehrende Aufgaben wiederholen sich im Kalender von selbst. Änderst oder löschst du eine Aufgabe, die schon im Kalender steht, lösch den alten Eintrag dort von Hand.</p>
-    <button class="btn ghost" style="min-height:36px;padding:0" data-a="lfCal" data-all="1">Alle Termine nochmals übernehmen</button></details></section>
-  <section class="card sec lf-box"><div class="row"><span class="lf-ic gray">${ico('bell')}</span><div class="grow"><b>Mitteilungen von Fittrack</b><div class="sm mut">${perm === 'granted' ? 'Aktiv, solange Fittrack geöffnet ist. Das App-Symbol zeigt die offenen Aufgaben von heute.' : perm === 'denied' ? 'Ausgeschaltet. Einschalten unter iOS-Einstellungen → Mitteilungen → Fittrack.' : perm === 'none' ? 'Nur in der installierten App vom Home-Bildschirm verfügbar.' : 'Zusätzlich zum Kalender: Hinweise und Zähler am App-Symbol, solange Fittrack geöffnet ist.'}</div></div></div>
-    ${perm === 'default' ? `<button class="btn blk" data-a="lfPerm">Mitteilungen erlauben</button>` : ''}</section>`;
+    <button class="btn ghost" style="min-height:36px;padding:0" data-a="lfCal" data-all="1">Alle Termine nochmals übernehmen</button></details></section>`;
   h += `<div class="sec"><h2>Wiederkehrend</h2></div>${rep.length ? `<ul class="lf-list">${rep.map(t => lfRow(t, esc([repText(t), tline(t)].join(' · ')))).join('')}</ul>` : `<p class="note">Noch keine. Zum Beispiel «Geckos füttern» jeden Dienstag, Donnerstag und Samstag.</p>`}`;
   h += `<div class="sec"><h2>Einmalig</h2></div>${once.length ? `<ul class="lf-list">${once.map(t => lfRow(t, esc([(t.date === today ? 'Heute' : WD[wdOf(t.date)] + ' ' + dShort(t.date)), tline(t)].join(' · ')))).join('')}</ul>` : `<p class="note">Keine anstehenden Aufgaben.</p>`}
     ${past ? `<p class="xs mut" style="margin-top:8px">${past} vergangene ${past === 1 ? 'Aufgabe' : 'Aufgaben'} ausgeblendet. <button class="btn ghost" style="min-height:32px;padding:0 4px;font-size:13px" data-a="lfClean">Aufräumen</button></p>` : ''}`;
@@ -1600,7 +1689,7 @@ Object.assign(A, {
   lfSkip: d => { D.life.skip[d.k] = 1; save(); closeSheet(); renderLife(); toast('Für dieses Mal ausgelassen'); },
   lfPlan: d => planSheet(d.w),
   lfCal: d => lifeCal(!!d.share, !!d.all),
-  lfPerm: async () => { try { await Notification.requestPermission(); } catch (e) { } lifeBadge(); renderLife(); },
+  lfPushOn: pushOn, lfPushOff: async () => { if (await ask('Push ausschalten?', 'Erinnerungen kommen dann nur noch über den Kalender.', 'Ausschalten', true)) pushOff(); }, lfPushTest: () => pushTest(),
   lfClean: async () => { const L = D.life, today = isoDay(Date.now()), old = L.tasks.filter(t => t.kind === 'once' && t.date < today); if (!await ask('Vergangene Aufgaben entfernen?', `${old.length} einmalige ${old.length === 1 ? 'Aufgabe' : 'Aufgaben'} vor heute.`, 'Entfernen', true)) return; const ids = new Set(old.map(t => t.id)); L.tasks = L.tasks.filter(t => !ids.has(t.id)); for (const k of Object.keys(L.done)) if (ids.has(k.split('|')[0])) delete L.done[k]; await save(); renderLife(); }
 });
 const findDay = d => D.plans.find(x => x.id === d.p).days.find(x => x.id === d.d);
@@ -1625,6 +1714,7 @@ const C = {
   import: (v, d, el) => { const f = el.files && el.files[0]; if (f) importData(f); el.value = ''; }
 };
 Object.assign(C, {
+  lfCalAlarm: (v, d, el) => { D.life.calAlarm = el.checked; save(); renderLife(); },
   lfPlanOn: (v, d, el) => { D.life.plan.on = el.checked; save(); renderLife(); },
   lfPlanDay: v => { D.life.plan.day = +v; save(); renderLife(); },
   lfPlanTime: v => { if (/^\d\d:\d\d$/.test(v)) { D.life.plan.time = v; save(); renderLife(); } }
@@ -1715,7 +1805,8 @@ document.addEventListener('visibilitychange', () => {
 });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && D) save(); else if (D && D.active) { for (const el of document.querySelectorAll('[data-tm]')) el.textContent = fmtClock(Date.now() - D.active.start); } });
 window.addEventListener('pagehide', () => { if (D) save(); });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && D) { lifeTick(); if (U.mode === 'life' && !U.sheet) renderLife(); } });
+window.addEventListener('online', () => pushSync(true));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && D) { lifeTick(); pushSync(); if (U.mode === 'life' && !U.sheet) renderLife(); } });
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.type === 'open' && D && !D.active) { U.mode = 'life'; const el = $('#chooser'); if (el) el.hidden = true; closeSheet(); render(); } });
 
 function applyTheme() {
@@ -1736,6 +1827,7 @@ async function boot() {
   applyTheme();
   if (!d) await save();
   try { U.photos = (await KV.get('photos')) || {}; } catch (e) { U.photos = {}; }
+  try { U.push = (await KV.get('push')) || null; } catch (e) { U.push = null; }
   render(); vv();
   if (D.active) { U.mode = 'gym'; openWork(); toast('Training wiederhergestellt · gestartet ' + fmtTime(D.active.start)); }
   else showChooser();
@@ -1746,6 +1838,7 @@ async function boot() {
     const hadCtrl = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadCtrl && !U.reloading) { U.reloading = true; save().then(() => location.reload()); } });
     navigator.serviceWorker.register('sw.js').catch(() => { });
+    pushSync();
   }
 }
 const mo = new MutationObserver(() => { const el = $('#persist'); if (el && !el.textContent) el.textContent = U.persist ? 'Dauerhafter Speicher ist aktiv.' : 'Tipp: Als App zum Home-Bildschirm hinzufügen, damit iOS die Daten nicht automatisch entfernt.'; });
