@@ -1,0 +1,12 @@
+{
+  "_hinweis": "Von Hand gepflegte Spiele (offiziell bestätigt). Zeiten in Schweizer Ortszeit. Quelle WM 2027: sihf.ch, Meldung vom 07.09.2026.",
+  "events": [
+    { "src": "wm", "comp": "Eishockey-WM 2027 · Gruppe A", "a": "SUI", "b": "GER", "local": "2027-05-13T20:20", "venue": "Veltins-Arena, Gelsenkirchen" },
+    { "src": "wm", "comp": "Eishockey-WM 2027 · Gruppe A", "a": "SUI", "b": "SLO", "local": "2027-05-15T16:20", "venue": "SAP Arena, Mannheim" },
+    { "src": "wm", "comp": "Eishockey-WM 2027 · Gruppe A", "a": "SUI", "b": "FIN", "local": "2027-05-16T16:20", "venue": "SAP Arena, Mannheim" },
+    { "src": "wm", "comp": "Eishockey-WM 2027 · Gruppe A", "a": "LAT", "b": "SUI", "local": "2027-05-18T20:20", "venue": "SAP Arena, Mannheim" },
+    { "src": "wm", "comp": "Eishockey-WM 2027 · Gruppe A", "a": "SWE", "b": "SUI", "local": "2027-05-21T20:20", "venue": "SAP Arena, Mannheim" },
+    { "src": "wm", "comp": "Eishockey-WM 2027 · Gruppe A", "a": "SUI", "b": "AUT", "local": "2027-05-23T16:20", "venue": "SAP Arena, Mannheim" },
+    { "src": "wm", "comp": "Eishockey-WM 2027 · Gruppe A", "a": "UKR", "b": "SUI", "local": "2027-05-24T20:20", "venue": "SAP Arena, Mannheim" }
+  ]
+}

@@ -3,7 +3,7 @@
 'use strict';
 {
 const { GROUPS, EQUIP, EX, DEV, SAMPLE, PHOTO } = window.SB_DATA;
-const VERSION = '2.5.0';
+const VERSION = '2.6.0';
 const DAY = 864e5;
 
 /* ---------- Hilfsfunktionen ---------- */
@@ -325,7 +325,8 @@ function render() {
 }
 
 /* ---------- Startauswahl und Sport ---------- */
-const SPORTS = { ucl: ['Champions League', 'CL'], rma: ['Real Madrid', 'RM'], f1: ['Formel 1', 'F1'], scb: ['SC Bern', 'SCB'], eht: ['Euro Hockey Tour', 'EHT'] };
+const SPORTS = { ucl: ['Champions League', 'CL'], rma: ['Real Madrid', 'RM'], f1: ['Formel 1', 'F1'], scb: ['SC Bern', 'SCB'], eht: ['Euro Hockey Tour', 'EHT'], wm: ['Eishockey-WM', 'WM'] };
+const SRC_LABEL = { ...Object.fromEntries(Object.entries(SPORTS).map(([k, v]) => [k, v[0]])), manual: 'Eishockey-WM' };
 const ZH = { timeZone: 'Europe/Zurich' };
 const zhDay = t => new Date(t).toLocaleDateString('sv-SE', ZH); // JJJJ-MM-TT in Zürcher Zeit
 function showChooser() {
@@ -375,7 +376,7 @@ function renderSport() {
     list += `<li class="sp-it"><span class="sp-t${e.allDay || e.tbd ? ' tbd' : ''}">${esc(time)}</span><div class="tx"><div class="t1">${esc(e.title)}</div><div class="t2">${tags.map(t => `<i class="sp-tag ${t}">${SPORTS[t][1]}</i>`).join('')} ${esc(e.comp)}${e.venue ? ' · ' + esc(e.venue) : ''}</div></div></li>`;
   }
   if (cur) list += '</ol>';
-  const bad = data && data.sources ? Object.entries(data.sources).filter(([, v]) => !v.ok).map(([k]) => SPORTS[k] ? SPORTS[k][0] : k) : [];
+  const bad = data && data.sources ? Object.entries(data.sources).filter(([, v]) => !v.ok).map(([k]) => SRC_LABEL[k] || k) : [];
   const subscribed = D.settings.sportSub;
   const h = `<div class="top"><h1>Sport</h1><button class="btn ghost" data-a="toGym">${ico('train')} Gym</button></div>
   <section class="cal-card${subscribed ? ' done' : ''}">

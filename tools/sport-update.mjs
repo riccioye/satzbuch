@@ -134,30 +134,46 @@ async function scb() {
   return out;
 }
 
-// ---------- Euro Hockey Tour, Schweiz (Programm des Verbands) ----------
+const NAMES = { SUI: 'Schweiz', SWE: 'Schweden', FIN: 'Finnland', CZE: 'Tschechien', SVK: 'Slowakei', GER: 'Deutschland', AUT: 'Österreich', LAT: 'Lettland', USA: 'USA', CAN: 'Kanada', NOR: 'Norwegen', DEN: 'Dänemark', SLO: 'Slowenien', UKR: 'Ukraine', HUN: 'Ungarn', KAZ: 'Kasachstan', FRA: 'Frankreich', GBR: 'Grossbritannien', ITA: 'Italien', POL: 'Polen' };
+
+// ---------- Von Hand gepflegte Spiele (z. B. Eishockey-WM, sport/manual.json) ----------
+async function manual() {
+  const j = JSON.parse(await readFile(new URL('manual.json', OUT_DIR), 'utf8'));
+  return (j.events || []).map(m => {
+    const [d, t] = m.local.split('T'), [y, mo, da] = d.split('-').map(Number), [hh, mm] = t.split(':').map(Number);
+    const s = zurichToUtc(y, mo, da, hh, mm);
+    return { id: `${m.src}-${d.replace(/-/g, '')}-${m.a}${m.b}`, src: m.src, comp: m.comp, title: `${NAMES[m.a] || m.a} – ${NAMES[m.b] || m.b}`, home: NAMES[m.a] || m.a, away: NAMES[m.b] || m.b,
+      start: s.toISOString(), end: new Date(s.getTime() + 2.5 * 3600e3).toISOString(), allDay: false, tbd: false, venue: m.venue || '' };
+  });
+}
+
+// ---------- Euro Hockey Tour und WM, Schweiz (Programm des Verbands) ----------
 async function eht() {
   let t = await get('https://www.sihf.ch/de/nationalteams/mens-national-team/programm/', 'text');
   t = t.replace(/<(script|style)[\s\S]*?<\/\1>/gi, '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|li|tr|div|h\d|td|span)>/gi, '\n').replace(/<[^>]+>/g, ' ')
     .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n));
   const L = t.split('\n').map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
-  const NAMES = { SUI: 'Schweiz', SWE: 'Schweden', FIN: 'Finnland', CZE: 'Tschechien', SVK: 'Slowakei', GER: 'Deutschland', AUT: 'Österreich', LAT: 'Lettland', USA: 'USA', CAN: 'Kanada', NOR: 'Norwegen', DEN: 'Dänemark' };
   const out = [];
   let tour = null;
   for (let i = 0; i < L.length; i++) {
     const h = /^\d\d\.\d\d\.\d{4} - \d\d\.\d\d\.\d{4}:?\s*(.+)$/.exec(L[i]);
-    if (h) { tour = /hockey games/i.test(h[1]) ? h[1].replace(/\s+in\s+\w+(\s*\/\s*\w+)?$/, '').trim() : null; continue; }
+    if (h) {
+      tour = /hockey games/i.test(h[1]) ? { src: 'eht', comp: 'Euro Hockey Tour · ' + h[1].replace(/\s+in\s+\w+(\s*\/\s*\w+)?$/, '').trim() }
+        : /world championship/i.test(h[1]) ? { src: 'wm', comp: 'Eishockey-WM ' + ((/20\d\d/.exec(h[1]) || [''])[0]) } : null;
+      continue;
+    }
     if (!tour) continue;
     const d = /^(\d\d)\.(\d\d)\.(\d{4})$/.exec(L[i]);
     const tm = L[i + 1], game = L[i + 2], place = L[i + 3];
     if (!d || !/^([0-2]\d:\d\d|tbd)$/i.test(tm || '') || !/^[A-Z]{3}\s*-\s*[A-Z]{3}$/.test(game || '')) continue;
     if (!/SUI/.test(game)) continue;
     const [a, b] = game.split(/\s*-\s*/), title = `${NAMES[a] || a} – ${NAMES[b] || b}`;
-    const id = `eht-${d[3]}${d[2]}${d[1]}-${a}${b}`;
+    const id = `${tour.src}-${d[3]}${d[2]}${d[1]}-${a}${b}`;
     if (/tbd/i.test(tm)) {
-      out.push({ id, src: 'eht', comp: 'Euro Hockey Tour · ' + tour, title, home: NAMES[a] || a, away: NAMES[b] || b, start: `${d[3]}-${d[2]}-${d[1]}`, end: `${d[3]}-${d[2]}-${d[1]}`, allDay: true, tbd: true, venue: /tbd/i.test(place || '') ? '' : place || '' });
+      out.push({ id, src: tour.src, comp: tour.comp, title, home: NAMES[a] || a, away: NAMES[b] || b, start: `${d[3]}-${d[2]}-${d[1]}`, end: `${d[3]}-${d[2]}-${d[1]}`, allDay: true, tbd: true, venue: /tbd/i.test(place || '') ? '' : place || '' });
     } else {
       const [hh, mm] = tm.split(':').map(Number), s = zurichToUtc(+d[3], +d[2], +d[1], hh, mm);
-      out.push({ id, src: 'eht', comp: 'Euro Hockey Tour · ' + tour, title, home: NAMES[a] || a, away: NAMES[b] || b, start: s.toISOString(), end: new Date(s.getTime() + 2.5 * 3600e3).toISOString(), allDay: false, tbd: false, venue: place || '' });
+      out.push({ id, src: tour.src, comp: tour.comp, title, home: NAMES[a] || a, away: NAMES[b] || b, start: s.toISOString(), end: new Date(s.getTime() + 2.5 * 3600e3).toISOString(), allDay: false, tbd: false, venue: place || '' });
     }
     i += 3;
   }
@@ -168,10 +184,10 @@ async function eht() {
 const esc = s => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
 const utc = iso => iso.replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 function fold(line) { const out = []; let s = line; while (Buffer.byteLength(s) > 74) { let n = 74; while (Buffer.byteLength(s.slice(0, n)) > 74) n--; out.push(s.slice(0, n)); s = ' ' + s.slice(n); } out.push(s); return out.join('\r\n'); }
-const LABEL = { ucl: 'Champions League', rma: 'Real Madrid', f1: 'Formel 1', scb: 'SC Bern', eht: 'Euro Hockey Tour' };
+const LABEL = { ucl: 'Champions League', rma: 'Real Madrid', f1: 'Formel 1', scb: 'SC Bern', eht: 'Euro Hockey Tour', wm: 'Eishockey-WM' };
 function toIcs(events) {
   const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Fittrack//Sport//DE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
-    'X-WR-CALNAME:Fittrack Sport', 'X-WR-TIMEZONE:Europe/Zurich', 'X-WR-CALDESC:Champions League\\, Real Madrid\\, Formel 1\\, SC Bern und Euro Hockey Tour (Schweiz)',
+    'X-WR-CALNAME:Fittrack Sport', 'X-WR-TIMEZONE:Europe/Zurich', 'X-WR-CALDESC:Champions League\\, Real Madrid\\, Formel 1\\, SC Bern\\, Euro Hockey Tour und Eishockey-WM (Schweiz)',
     'REFRESH-INTERVAL;VALUE=DURATION:PT6H', 'X-PUBLISHED-TTL:PT6H'];
   const stamp = utc(new Date(now).toISOString());
   for (const e of events) {
@@ -195,7 +211,7 @@ async function main() {
   await mkdir(OUT_DIR, { recursive: true });
   let prev = { events: [], sources: {} };
   try { prev = JSON.parse(await readFile(new URL('events.json', OUT_DIR), 'utf8')); } catch (e) { }
-  const sources = { ucl, rma: realMadrid, f1, scb, eht };
+  const sources = { ucl, rma: realMadrid, f1, scb, eht, manual };
   const all = [], status = {};
   for (const [k, fn] of Object.entries(sources)) {
     try {
@@ -203,7 +219,8 @@ async function main() {
       all.push(...ev); status[k] = { ok: true, count: ev.length, at: new Date(now).toISOString() };
       console.log(`${k}: ${ev.length}`);
     } catch (e) {
-      const keep = (prev.events || []).filter(x => x.src === k || (x.also || []).includes(k)).filter(upcoming);
+      const srcs = k === 'eht' ? ['eht', 'wm'] : k === 'manual' ? ['wm'] : [k];
+      const keep = (prev.events || []).filter(x => srcs.includes(x.src) || (x.also || []).some(a => srcs.includes(a))).filter(upcoming);
       all.push(...keep); status[k] = { ok: false, count: keep.length, error: String(e.message || e).slice(0, 200), at: (prev.sources && prev.sources[k] && prev.sources[k].at) || null };
       console.error(`${k}: FEHLER ${e.message} – behalte ${keep.length} bisherige`);
     }
