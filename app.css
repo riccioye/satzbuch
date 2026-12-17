@@ -696,3 +696,6 @@ input[type=time].inp{font-size:16px;padding:0 10px;-webkit-appearance:none;appea
 .lf-on{display:flex;align-items:center;gap:6px;color:var(--teal);font-size:15px;margin:4px 0 2px}
 .lf-on .ico{width:18px;height:18px;stroke-width:2.6}
 .lf-err{color:var(--warn);margin:8px 0 0}
+.segc.lf-tabs{grid-auto-columns:minmax(max-content,1fr)}
+.lf-tabs button{padding:0 8px;white-space:nowrap}
+@media (max-width:400px){.lf-tabs button{font-size:14px;padding:0 6px}}

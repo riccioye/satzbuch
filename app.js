@@ -3,7 +3,7 @@
 'use strict';
 {
 const { GROUPS, EQUIP, EX, DEV, SAMPLE, PHOTO } = window.SB_DATA;
-const VERSION = '2.8.2';
+const VERSION = '2.9.0';
 const DAY = 864e5;
 
 /* ---------- Hilfsfunktionen ---------- */
@@ -570,7 +570,7 @@ async function pushSync(force) {
     }
   } catch (e) { P.err = navigator.onLine ? 'Abgleich mit dem Server fehlgeschlagen (' + (e.message || e) + '). Wird wiederholt.' : 'Offline. Der Abgleich wird nachgeholt.'; }
   await KV.set('push', P);
-  if (U.mode === 'life' && !U.sheet && U.lfView === 'tasks') renderLife();
+  if (U.mode === 'life' && !U.sheet && U.lfView === 'settings') renderLife();
 }
 const pushDiag = (step, extra = {}) => { try { fetch(PUSH_API + '/diag', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ step, v: VERSION, standalone: standalone(), push: 'PushManager' in window, sw: 'serviceWorker' in navigator, reg: !!U.swReg, perm: 'Notification' in window ? Notification.permission : 'none', ...extra }) }).catch(() => { }); } catch (e) { } };
 function pushOn() {
@@ -654,8 +654,8 @@ function renderLife() {
   if (!U.lfWeek) U.lfWeek = monOf(today);
   const view = U.lfView || 'week', b0 = $('#lfBoard'), keep = b0 && U.lfShown === U.lfWeek ? b0.scrollLeft : null;
   let h = `<div class="top"><h1>Life</h1>${modeSw('life')}</div>
-  <div class="segc" role="tablist" aria-label="Ansicht">${[['week', 'Woche'], ['tasks', 'Aufgaben']].map(([k, l]) => `<button role="tab" data-a="lfView" data-v="${k}" aria-selected="${view === k}">${l}</button>`).join('')}</div>`;
-  h += view === 'week' ? lifeWeek(today) : lifeTasks(today);
+  <div class="segc lf-tabs" role="tablist" aria-label="Ansicht">${[['week', 'Woche'], ['tasks', 'Aufgaben'], ['settings', 'Einstellungen']].map(([k, l]) => `<button role="tab" data-a="lfView" data-v="${k}" aria-selected="${view === k}">${l}</button>`).join('')}</div>`;
+  h += view === 'week' ? lifeWeek(today) : view === 'settings' ? lifeSettings(today) : lifeTasks(today);
   h += `<button class="lf-fab" data-a="lfNew" aria-label="Neue Aufgabe">${ico('plus')}</button>`;
   $('#app').innerHTML = h; $('#tabs').innerHTML = '';
   const b = $('#lfBoard');
@@ -734,16 +734,25 @@ function lfRow(t, sub) {
   return `<li><button class="lf-row" data-a="lfEdit" data-id="${t.id}" style="--c:${c[1]}"><span class="lf-dot"></span><span class="grow"><b>${esc(t.title)}</b><span class="sm mut">${sub}</span></span>${t.time && t.cal === calSig(t) ? ico('cal', 'ico lf-in') : ''}${ico('chev', 'ico mut')}</button></li>`;
 }
 function lifeTasks(today) {
-  const L = D.life, next = addDays(monOf(today), 7), pend = calPending();
+  const L = D.life, next = addDays(monOf(today), 7);
   const rep = L.tasks.filter(t => t.kind === 'repeat').sort((a, b) => a.title.localeCompare(b.title, 'de'));
   const once = L.tasks.filter(t => t.kind === 'once' && t.date >= today).sort((a, b) => (a.date + (a.time || '99')) < (b.date + (b.time || '99')) ? -1 : 1);
   const past = L.tasks.filter(t => t.kind === 'once' && t.date < today).length;
   const tline = t => [t.time ? t.time + ' Uhr' : 'ohne Uhrzeit', t.time && t.rem.length ? t.rem.map(m => fmtRem(m, true)).join(', ') : ''].filter(Boolean).join(' · ');
-  const P = L.plan, perm = 'Notification' in window ? Notification.permission : 'none';
+  const g = gymTasks(next);
+  let h = `<button class="lf-line" data-a="lfPlan" data-w="${next}" style="margin-top:16px">${ico('train')}<span class="grow">${g.length ? `KW ${kwOf(next)}: ${g.length} ${g.length === 1 ? 'Training' : 'Trainings'} geplant` : `Trainings für KW ${kwOf(next)} planen`}</span><span class="lnk">${g.length ? 'Ändern' : 'Planen'}</span></button>`;
+  h += `<div class="sec"><h2>Wiederkehrend</h2></div>${rep.length ? `<ul class="lf-list">${rep.map(t => lfRow(t, esc([repText(t), tline(t)].join(' · ')))).join('')}</ul>` : `<p class="note">Noch keine. Zum Beispiel «Geckos füttern» jeden Dienstag, Donnerstag und Samstag.</p>`}`;
+  h += `<div class="sec"><h2>Einmalig</h2></div>${once.length ? `<ul class="lf-list">${once.map(t => lfRow(t, esc([(t.date === today ? 'Heute' : WD[wdOf(t.date)] + ' ' + dShort(t.date)), tline(t)].join(' · ')))).join('')}</ul>` : `<p class="note">Keine anstehenden Aufgaben.</p>`}
+    ${past ? `<p class="xs mut" style="margin-top:8px">${past} vergangene ${past === 1 ? 'Aufgabe' : 'Aufgaben'} ausgeblendet. <button class="btn ghost" style="min-height:32px;padding:0 4px;font-size:13px" data-a="lfClean">Aufräumen</button></p>` : ''}`;
+  h += `<div class="sec"><h2>Ideen</h2></div><div class="chips">${LIDEAS.map((x, i) => `<button class="chip" data-a="lfIdea" data-i="${i}">${esc(x.title)}</button>`).join('')}</div>`;
+  return h;
+}
+function lifeSettings(today) {
+  const L = D.life, next = addDays(monOf(today), 7), pend = calPending();
+  const P = L.plan;
   let h = `<section class="card sec lf-box"><div class="row"><span class="lf-ic">${ico('train')}</span><div class="grow"><b>Wochenplanung</b><div class="sm mut">Erinnert dich, die Gym-Zeiten für die nächste Woche festzulegen.</div></div></div>
     <label class="lf-sw"><input type="checkbox" role="switch" data-c="lfPlanOn" ${P.on ? 'checked' : ''}><span class="grow"><b>Erinnerung</b><small>${P.on ? `Jeden ${WLONG[P.day]} um ${esc(P.time)} Uhr` : 'Aus'}</small></span></label>
-    ${P.on ? `<div class="lf-two"><label class="field"><span>Tag</span><select class="inp" data-c="lfPlanDay">${WORDER.map(d => `<option value="${d}" ${d === P.day ? 'selected' : ''}>${WLONG[d]}</option>`).join('')}</select></label><label class="field"><span>Uhrzeit</span><input class="inp" type="time" data-c="lfPlanTime" value="${esc(P.time)}"></label></div>` : ''}
-    <button class="btn pri blk lg" data-a="lfPlan" data-w="${next}">Trainings für KW ${kwOf(next)} planen</button></section>
+    ${P.on ? `<div class="lf-two"><label class="field"><span>Tag</span><select class="inp" data-c="lfPlanDay">${WORDER.map(d => `<option value="${d}" ${d === P.day ? 'selected' : ''}>${WLONG[d]}</option>`).join('')}</select></label><label class="field"><span>Uhrzeit</span><input class="inp" type="time" data-c="lfPlanTime" value="${esc(P.time)}"></label></div>` : ''}</section>
   ${pushCard()}
   <section class="card sec lf-box"><div class="row"><span class="lf-ic teal">${ico('cal')}</span><div class="grow"><b>Apple-Kalender</b><div class="sm mut">Aufgaben mit fixer Uhrzeit als Termine in den Kalender übernehmen.</div></div></div>
     <label class="lf-sw"><input type="checkbox" role="switch" data-c="lfCalAlarm" ${L.calAlarm !== false ? 'checked' : ''}><span class="grow"><b>Hinweise im Kalender</b><small>${L.calAlarm !== false ? 'Termine kommen mit Erinnerungen' : 'Nur die Termine, Erinnerungen kommen per Push'}</small></span></label>
@@ -752,10 +761,6 @@ function lifeTasks(today) {
     <details class="cal-help"><summary>So funktioniert es</summary><ol class="cal-steps sm"><li>Auf «Übernehmen» tippen. Das iPhone zeigt die Termine an.</li><li>«Alle hinzufügen» wählen und den Kalender aussuchen.</li><li>Öffnet sich nichts: «Als Datei teilen» → «In Dateien sichern», dann die Datei in der Dateien-App antippen.</li></ol>
     <p class="xs mut" style="margin:6px 0 0">Wiederkehrende Aufgaben wiederholen sich im Kalender von selbst. Änderst oder löschst du eine Aufgabe, die schon im Kalender steht, lösch den alten Eintrag dort von Hand.</p>
     <button class="btn ghost" style="min-height:36px;padding:0" data-a="lfCal" data-all="1">Alle Termine nochmals übernehmen</button></details></section>`;
-  h += `<div class="sec"><h2>Wiederkehrend</h2></div>${rep.length ? `<ul class="lf-list">${rep.map(t => lfRow(t, esc([repText(t), tline(t)].join(' · ')))).join('')}</ul>` : `<p class="note">Noch keine. Zum Beispiel «Geckos füttern» jeden Dienstag, Donnerstag und Samstag.</p>`}`;
-  h += `<div class="sec"><h2>Einmalig</h2></div>${once.length ? `<ul class="lf-list">${once.map(t => lfRow(t, esc([(t.date === today ? 'Heute' : WD[wdOf(t.date)] + ' ' + dShort(t.date)), tline(t)].join(' · ')))).join('')}</ul>` : `<p class="note">Keine anstehenden Aufgaben.</p>`}
-    ${past ? `<p class="xs mut" style="margin-top:8px">${past} vergangene ${past === 1 ? 'Aufgabe' : 'Aufgaben'} ausgeblendet. <button class="btn ghost" style="min-height:32px;padding:0 4px;font-size:13px" data-a="lfClean">Aufräumen</button></p>` : ''}`;
-  h += `<div class="sec"><h2>Ideen</h2></div><div class="chips">${LIDEAS.map((x, i) => `<button class="chip" data-a="lfIdea" data-i="${i}">${esc(x.title)}</button>`).join('')}</div>`;
   return h;
 }
 
@@ -1851,7 +1856,7 @@ async function boot() {
     const hadCtrl = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadCtrl && !U.reloading) { U.reloading = true; save().then(() => location.reload()); } });
     navigator.serviceWorker.register('sw.js').then(r => { U.swReg = r; }).catch(() => { });
-    navigator.serviceWorker.ready.then(r => { U.swReg = r; if (U.mode === 'life' && U.lfView === 'tasks' && !U.sheet) renderLife(); }).catch(() => { });
+    navigator.serviceWorker.ready.then(r => { U.swReg = r; if (U.mode === 'life' && U.lfView === 'settings' && !U.sheet) renderLife(); }).catch(() => { });
     pushSync();
   }
 }
