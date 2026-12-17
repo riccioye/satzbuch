@@ -1,11 +1,10 @@
-# Holt zweimal täglich die Spielpläne (Champions League, Real Madrid, Formel 1,
+# Holt alle 3 Stunden Spielpläne, Resultate und Tabellen (Champions League, Real Madrid, Formel 1,
 # SC Bern, Euro Hockey Tour Schweiz) und aktualisiert sport/events.json sowie
 # den Abo-Kalender sport/fittrack-sport.ics.
 name: Sport-Spielpläne aktualisieren
 on:
   schedule:
-    - cron: '23 4 * * *'
-    - cron: '23 16 * * *'
+    - cron: '23 */3 * * *'
   workflow_dispatch:
 permissions:
   contents: write

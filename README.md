@@ -33,6 +33,16 @@ Der Sport-Bereich zeigt kommende Spiele: Champions League (alle Spiele), Real Ma
 - **Bereichs-Einstellungen:** Gym (Wochenziel, Pausen-Signalton, Hypertrophie, Gewichtsschritte), Sport (Kalender-Abo, angezeigte Wettbewerbe), Life (Wochenplanung, Apple-Kalender).
 - **Mitteilungen:** alle eingetroffenen Push-Mitteilungen (der Service Worker legt sie in IndexedDB unter `inbox` ab). Antippen schaltet gelesen/ungelesen, «Alle gelesen» setzt den Zähler am App-Symbol zurück.
 
+## Neu in 3.1
+
+- **Scheibenrechner:** bei Langhantel-Übungen und bei Geräten, die unter Übungen → Geräte als «mit Scheiben beladen» markiert sind (mit Grundgewicht). Zeigt pro Seite, welche Scheiben drauf müssen; Stange und vorhandene Scheiben unter Gym → Einstellungen.
+- **Sport:** Reiter Spiele, Resultate (letzte 7 Tage), Tabellen (National League, Champions League), Einstellungen. Quelle der Resultate und Tabellen: `sport/extra.json` (ESPN, SC Bern). Für Euro Hockey Tour und WM gibt es keine freie Resultat-Quelle.
+- **Push vor Spielbeginn:** pro Wettbewerb, 5 Min. bis 2 Std. vorher. Der Push-Server liest dafür selbst den Spielplan, verschobene Spiele werden also berücksichtigt.
+- **Life → Gym:** geplante Trainings tragen den Plantag; «Start» auf der Karte startet ihn direkt.
+- **Automatische Sicherung:** täglich, im Browser mit AES-GCM verschlüsselt (Schlüssel aus dem 20-stelligen Wiederherstellungs-Code, PBKDF2), auf dem Push-Server 7 Tage aufbewahrt. Ohne Code nicht lesbar.
+- **Wochenrückblick:** Gym, Life, Sport und Ausblick; am Planungstag als Mitteilung, am Wochenende auf der Startseite.
+- Widgets und Home-Bildschirm-Kurzbefehle sind für Web-Apps auf dem iPhone nicht möglich.
+
 ## Life
 
 Aufgaben und Wochenplanung, gespeichert lokal wie die Trainingsdaten (`D.life`, in der Sicherung enthalten).

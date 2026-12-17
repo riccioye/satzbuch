@@ -48,9 +48,12 @@ export async function sendPush(sub, msg, env) {
 }
 
 const ID = /^[a-f0-9]{32}$/;
+const DAYRE = /^\d{4}-\d\d-\d\d$/;
+const SPORTS = ['ucl', 'rma', 'f1', 'scb', 'eht', 'wm'];
+const cleanSport = x => x && Array.isArray(x.comps) ? { comps: x.comps.filter(c => SPORTS.includes(c)), lead: [5, 10, 15, 30, 60, 120].includes(+x.lead) ? +x.lead : 30 } : null;
 const okSub = s => s && typeof s.endpoint === 'string' && /^https:\/\//.test(s.endpoint) && s.endpoint.length < 1000 && s.keys && typeof s.keys.p256dh === 'string' && typeof s.keys.auth === 'string';
 const clean = items => (Array.isArray(items) ? items : []).filter(x => x && Number.isFinite(x.at)).slice(0, 1500)
-  .map(x => ({ at: Math.floor(x.at / 60000) * 60000, t: String(x.t || '').slice(0, 120), b: String(x.b || '').slice(0, 240), g: String(x.g || '').slice(0, 120) }));
+  .map(x => ({ at: Math.floor(x.at / 60000) * 60000, t: String(x.t || '').slice(0, 120), b: String(x.b || '').slice(0, 240), g: String(x.g || '').slice(0, 120), ...(typeof x.u === 'string' && /^\.\/\?[a-z=&]+$/.test(x.u) ? { u: x.u } : {}) }));
 
 async function index(env) { return (await env.PUSH.get('index', 'json')) || []; }
 
@@ -64,13 +67,31 @@ export default {
     if (url.pathname === '/key') return json({ key: env.VAPID_PUBLIC });
     if (req.method !== 'POST') return json({ error: 'not found' }, 404);
     if (origin && !allowed.includes(origin)) return json({ error: 'origin' }, 403);
-    if (+(req.headers.get('Content-Length') || 0) > 400000) return json({ error: 'too large' }, 413);
+    const big = url.pathname === '/backup';
+    if (+(req.headers.get('Content-Length') || 0) > (big ? 24e6 : 400000)) return json({ error: 'too large' }, 413);
     let d; try { d = await req.json(); } catch (e) { return json({ error: 'json' }, 400); }
     if (url.pathname === '/diag') { // technische Rückmeldung der App (ohne persönliche Daten)
       const list = (await env.PUSH.get('diag', 'json')) || [];
       list.push({ at: Date.now(), ua: (req.headers.get('User-Agent') || '').slice(0, 200), d: JSON.stringify(d).slice(0, 600) });
       await env.PUSH.put('diag', JSON.stringify(list.slice(-30)));
       return json({ ok: true });
+    }
+    // Verschlüsselte Sicherungen: pro Tag eine, nach 7 Tagen automatisch gelöscht. Der Server kann sie nicht lesen.
+    if (url.pathname === '/backup' || url.pathname === '/backups' || url.pathname === '/restore') {
+      if (!d || !ID.test(d.bid || '')) return json({ error: 'bid' }, 400);
+      const pre = 'b:' + d.bid + ':';
+      if (url.pathname === '/backup') {
+        if (!DAYRE.test(d.day || '') || typeof d.data !== 'string' || typeof d.iv !== 'string' || d.data.length > 23e6) return json({ error: 'data' }, 400);
+        await env.PUSH.put(pre + d.day, JSON.stringify({ data: d.data, iv: d.iv, z: !!d.z, v: d.v || 1 }), { expirationTtl: 7 * 86400 + 6 * 3600, metadata: { at: Date.now(), size: d.data.length } });
+        return json({ ok: true });
+      }
+      if (url.pathname === '/backups') {
+        const l = await env.PUSH.list({ prefix: pre });
+        return json({ list: l.keys.map(k => ({ day: k.name.slice(pre.length), at: k.metadata && k.metadata.at, size: k.metadata && k.metadata.size })).sort((a, b) => b.day.localeCompare(a.day)) });
+      }
+      if (!DAYRE.test(d.day || '')) return json({ error: 'day' }, 400);
+      const v = await env.PUSH.get(pre + d.day, 'json');
+      return v ? json(v) : json({ error: 'not found' }, 404);
     }
     if (!d || !ID.test(d.id || '')) return json({ error: 'id' }, 400);
     const key = 'd:' + d.id;
@@ -79,7 +100,7 @@ export default {
       const items = clean(d.items);
       const idx = await index(env);
       if (!idx.includes(d.id)) { if (idx.length >= 20) return json({ error: 'full' }, 429); idx.push(d.id); await env.PUSH.put('index', JSON.stringify(idx)); }
-      await env.PUSH.put(key, JSON.stringify({ sub: d.sub, items, at: Date.now() }));
+      await env.PUSH.put(key, JSON.stringify({ sub: d.sub, items, sport: cleanSport(d.sport), at: Date.now() }));
       return json({ ok: true, n: items.length });
     }
     if (url.pathname === '/test') {
@@ -98,12 +119,28 @@ export default {
   async scheduled(ev, env, ctx) { ctx.waitUntil(tick(env, ev.scheduledTime)); }
 };
 
+// Spielbeginn: Zürcher Zeit für die Mitteilung
+const zh = t => new Date(t).toLocaleTimeString('de-CH', { timeZone: 'Europe/Zurich', hour: '2-digit', minute: '2-digit' });
+async function sportEvents(env) {
+  try {
+    const r = await fetch(env.EVENTS_URL || 'https://riccioye.github.io/satzbuch/sport/events.json', { cf: { cacheTtl: 900, cacheEverything: true } });
+    if (!r.ok) return [];
+    const j = await r.json(); return Array.isArray(j.events) ? j.events : [];
+  } catch (e) { return []; }
+}
+export function sportDue(events, pref, minute) {
+  if (!pref || !pref.comps || !pref.comps.length) return [];
+  return events.filter(e => !e.allDay && !e.tbd && [e.src, ...(e.also || [])].some(c => pref.comps.includes(c)) && Math.floor((Date.parse(e.start) - pref.lead * 60000) / 60000) * 60000 === minute)
+    .map(e => ({ t: e.title, b: `${pref.lead >= 60 ? 'In ' + pref.lead / 60 + ' Std.' : 'In ' + pref.lead + ' Min.'} · ${zh(e.start)} Uhr · ${e.comp}`, g: 'sp-' + e.id, u: './?modus=sport' }));
+}
 export async function tick(env, t) {
   const minute = Math.floor(t / 60000) * 60000;
-  const idx = await index(env); let gone = false;
+  const idx = await index(env); let gone = false, events = null;
   for (const id of idx) {
     const rec = await env.PUSH.get('d:' + id, 'json'); if (!rec) continue;
-    for (const it of rec.items.filter(x => x.at === minute)) {
+    let due = rec.items.filter(x => x.at === minute);
+    if (rec.sport && rec.sport.comps && rec.sport.comps.length) { if (!events) events = await sportEvents(env); due = due.concat(sportDue(events, rec.sport, minute)); }
+    for (const it of due) {
       try {
         const r = await sendPush(rec.sub, it, env);
         if (r.status === 404 || r.status === 410) { await env.PUSH.delete('d:' + id); gone = true; break; }

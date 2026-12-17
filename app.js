@@ -3,7 +3,7 @@
 'use strict';
 {
 const { GROUPS, EQUIP, EX, DEV, SAMPLE, PHOTO } = window.SB_DATA;
-const VERSION = '3.0.0';
+const VERSION = '3.1.0';
 const DAY = 864e5;
 
 /* ---------- Hilfsfunktionen ---------- */
@@ -40,6 +40,7 @@ const ICO = {
   sport: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5l4 2.9-1.5 4.7h-5L8 10.4z"/><path d="M12 3.5v4M16 10.4l4-1.3M14.5 15.1l2.4 3.4M9.5 15.1l-2.4 3.4M8 10.4 4 9.1"/>',
   cal: '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
   home: '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
+  db: '<ellipse cx="12" cy="6" rx="7.5" ry="2.8"/><path d="M4.5 6v12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8V6M4.5 12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
   rep: '<path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.7 5.6L4 15.5M4 20v-4.5h4.5"/>', life: '<rect x="4" y="4" width="16" height="16" rx="4.5"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
   cam: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', search: '<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/>'
@@ -80,7 +81,7 @@ function samplePlan() {
   return { id: uid(), name: SAMPLE.name, days: SAMPLE.days.map(d => ({ id: uid(), name: d.name, items: d.items.map(i => ({ id: uid(), ...i })) })) };
 }
 function fresh() {
-  return { v: 1, created: Date.now(), settings: { hyp: 20, step: { ma: 2.5, kz: 1.25, kh: 1, lh: 2.5, kg: 1 }, weekGoal: 3, sound: true, theme: 'auto' }, exo: {}, setup: {}, cex: [], devo: {}, cdev: [], plans: [samplePlan()], planV: SAMPLE.planV, sessions: [], weights: [], active: null, lastExport: null, life: lifeFresh() };
+  return { v: 1, created: Date.now(), settings: { hyp: 20, step: { ma: 2.5, kz: 1.25, kh: 1, lh: 2.5, kg: 1 }, weekGoal: 3, sound: true, theme: 'auto', plates: { bar: 20, have: [25, 20, 15, 10, 5, 2.5, 1.25] }, sportPush: { comps: [], lead: 30 }, review: true }, exo: {}, setup: {}, cex: [], devo: {}, cdev: [], plans: [samplePlan()], planV: SAMPLE.planV, sessions: [], weights: [], active: null, lastExport: null, life: lifeFresh() };
 }
 function migrate(d) {
   const pv = (d && d.planV) || 1;
@@ -88,6 +89,8 @@ function migrate(d) {
   d = Object.assign({}, f, d || {});
   d.settings = Object.assign({}, f.settings, d.settings || {});
   d.settings.step = Object.assign({}, f.settings.step, d.settings.step || {});
+  d.settings.plates = Object.assign({}, f.settings.plates, d.settings.plates || {});
+  d.settings.sportPush = Object.assign({}, f.settings.sportPush, d.settings.sportPush || {});
   for (const k of ['exo', 'devo', 'setup']) d[k] = d[k] || {};
   for (const k of ['cex', 'cdev', 'plans', 'sessions', 'weights']) d[k] = Array.isArray(d[k]) ? d[k] : [];
   d.sessions.sort((a, b) => a.start - b.start);
@@ -115,7 +118,7 @@ let saveChain = Promise.resolve();
 function save() {
   const snap = JSON.parse(JSON.stringify(D));
   saveChain = saveChain.then(() => KV.set('data', snap)).catch(e => toast('Speichern fehlgeschlagen: ' + e.message));
-  if (typeof pushSoon === 'function') pushSoon();
+  if (typeof pushSoon === 'function') { pushSoon(); backupSoon(); }
   return saveChain;
 }
 let saveT = 0;
@@ -344,6 +347,7 @@ function chooserHtml() {
   return `<div class="choose" role="dialog" aria-modal="true" aria-label="Bereich wählen"><div class="ch-top"><p class="ch-hi">Fittrack</p>
     <button class="iconbtn ch-b" data-a="inbox" aria-label="Mitteilungen${n ? ', ' + n + ' ungelesen' : ''}">${ico('bell')}${n ? `<i class="ch-n" aria-hidden="true">${n > 99 ? '99+' : n}</i>` : ''}</button>
     <button class="iconbtn ch-b" data-a="appSet" aria-label="Einstellungen">${ico('more')}</button></div>
+    ${[6, 0, 1].includes(new Date().getDay()) ? `<button class="ch-rv" data-a="review">${ico('dash')}<span class="grow"><b>Wochenrückblick</b> KW ${kwOf(reviewWeek())}</span>${ico('chev')}</button>` : ''}
     <button class="ch-tile gym" data-a="pickMode" data-v="gym">${ico('train', 'ico ch-i')}<b>Gym</b><span>Pläne, Training, Fortschritt</span></button>
     <button class="ch-tile sport" data-a="pickMode" data-v="sport">${ico('sport', 'ico ch-i')}<b>Sport</b><span>Kommende Spiele und Kalender</span></button>
     <button class="ch-tile life" data-a="pickMode" data-v="life">${ico('life', 'ico ch-i')}<b>Life</b><span>Aufgaben, Wochenplan, Erinnerungen</span></button></div>`;
@@ -359,6 +363,7 @@ function showChooser(force) {
 }
 const hideChooser = () => { const el = $('#chooser'); if (el) el.hidden = true; };
 async function loadSport(force) {
+  loadSportExtra(force);
   if (!U.sport) { try { U.sport = await KV.get('sport'); } catch (e) { } }
   if (U.sportLoading) return;
   if (!force && U.sportFetched && Date.now() - U.sportFetched < 10 * 60e3) return;
@@ -371,6 +376,7 @@ async function loadSport(force) {
   } catch (e) { U.sportErr = navigator.onLine ? 'Spielplan konnte nicht geladen werden.' : 'Kein Internet. Angezeigt wird der zuletzt geladene Stand.'; }
   U.sportLoading = false;
   if (U.mode === 'sport') renderSport();
+  if (U.mode === 'app' && U.appView === 'review' && !U.sheet) render();
 }
 function calUrl() { const base = location.href.replace(/[#?].*$/, '').replace(/[^/]*$/, ''); return base.replace(/^https?:/, 'webcal:') + 'sport/fittrack-sport.ics'; }
 const sportHidden = e => { const h = D.settings.sportHide || []; return h.length > 0 && [e.src, ...(e.also || [])].filter(k => SPORTS[k]).every(k => h.includes(k)); };
@@ -405,14 +411,15 @@ function renderSport() {
     : `<b class="cal-h">Alle Spiele im Apple-Kalender</b><p class="sm" style="margin:4px 0 12px">Einmal abonnieren. Danach trägt dein iPhone neue und verschobene Spiele selbst ein, jeweils mit Hinweis 1 Tag vorher.</p>
       <a class="btn pri blk lg" href="${esc(calUrl())}" data-a="subCal">${ico('cal')} Im Kalender abonnieren</a>${calHelp()}`}
   </section>`;
-  const tabs = `<div class="segc lf-tabs" role="tablist" aria-label="Ansicht">${[['games', 'Spiele'], ['settings', 'Einstellungen']].map(([k, l]) => `<button role="tab" data-a="sportView" data-v="${k}" aria-selected="${view === k}">${l}</button>`).join('')}</div>`;
+  const tabs = `<div class="segc lf-tabs" role="tablist" aria-label="Ansicht">${[['games', 'Spiele'], ['results', 'Resultate'], ['tables', 'Tabellen'], ['settings', 'Einstellungen']].map(([k, l]) => `<button role="tab" data-a="sportView" data-v="${k}" aria-selected="${view === k}">${l}</button>`).join('')}</div>`;
   const stand = data ? `<p class="xs mut" style="text-align:center;margin-top:18px">Stand ${esc(new Date(data.updated).toLocaleString('de-CH', { ...ZH, day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }))} · Quellen: ESPN, SC Bern, Swiss Ice Hockey</p>` : '';
   if (view === 'settings') {
     $('#app').innerHTML = `<div class="top">${homeBtn()}<h1>Sport</h1>${modeSw('sport')}</div>${tabs}<div class="sec">${calCard}</div>
     <section class="sset"><h2>Angezeigte Wettbewerbe</h2><div class="card stack sp-show">${Object.entries(SPORTS).map(([k, v]) => `<label class="lf-sw"><input type="checkbox" role="switch" data-c="sportShow" data-k="${k}" ${hide.includes(k) ? '' : 'checked'}><span class="grow"><b><i class="sp-tag ${k}">${v[1]}</i> ${esc(v[0])}</b></span></label>`).join('')}
-    <p class="note" style="margin:0">Gilt für die Liste in Fittrack. Das Kalender-Abo enthält immer alle Spiele.</p></div></section>${stand}`;
+    <p class="note" style="margin:0">Gilt für die Listen in Fittrack. Das Kalender-Abo enthält immer alle Spiele.</p></div></section>${sportPushCard()}${stand}`;
     $('#tabs').innerHTML = ''; return;
   }
+  if (view === 'results' || view === 'tables') { $('#app').innerHTML = `<div class="top">${homeBtn()}<h1>Sport</h1>${modeSw('sport')}</div>${tabs}${view === 'results' ? sportResults() : sportTables()}`; $('#tabs').innerHTML = ''; loadSportExtra(); return; }
   const h = `<div class="top">${homeBtn()}<h1>Sport</h1>${modeSw('sport')}</div>${tabs}
   ${subscribed ? '' : `<button class="lf-line" data-a="sportView" data-v="settings">${ico('cal')}<span class="grow">Alle Spiele im Apple-Kalender</span><span class="lnk">Abonnieren</span></button>`}
   <div class="chips" style="margin-top:14px" role="group" aria-label="Filter">${[['all', 'Alle'], ...Object.entries(SPORTS).filter(([k]) => !hide.includes(k)).map(([k, v]) => [k, v[0]])].map(([k, l]) => `<button class="chip" data-a="sportF" data-v="${k}" aria-pressed="${f === k}">${l}</button>`).join('')}</div>
@@ -570,9 +577,11 @@ function pushItems() {
         out.push({ at, t: o.t.title, b: when, g: o.k + ':' + m });
       }
     }
-    if (L.plan.on && wdOf(day) === L.plan.day) {
-      const at = parseDay(day) + hm(L.plan.time), nx = addDays(monOf(day), 7);
-      if (at > now && !gymTasks(nx).length) out.push({ at, t: 'Nächste Woche planen', b: `Leg deine Gym-Zeiten für KW ${kwOf(nx)} fest.`, g: 'plan-' + day });
+    const rv = D.settings.review !== false, planDay = L.plan.on ? L.plan.day : 0;
+    if ((L.plan.on || rv) && wdOf(day) === planDay) {
+      const at = parseDay(day) + hm(L.plan.on ? L.plan.time : '18:00'), nx = addDays(monOf(day), 7), open = L.plan.on && !gymTasks(nx).length;
+      if (at > now && (open || rv)) out.push(open && rv ? { at, t: 'Wochenrückblick und Planung', b: `Schau auf deine Woche zurück und leg die Gym-Zeiten für KW ${kwOf(nx)} fest.`, g: 'plan-' + day, u: './?ansicht=rueckblick' }
+        : open ? { at, t: 'Nächste Woche planen', b: `Leg deine Gym-Zeiten für KW ${kwOf(nx)} fest.`, g: 'plan-' + day } : { at, t: 'Dein Wochenrückblick', b: `KW ${kwOf(monOf(day))} ist geschafft. Tippe für den Rückblick.`, g: 'plan-' + day, u: './?ansicht=rueckblick' });
     }
   }
   return out.sort((a, b) => a.at - b.at).slice(0, 1000);
@@ -581,13 +590,13 @@ let pushT = 0;
 const pushSoon = () => { if (U.push && U.push.on) { clearTimeout(pushT); pushT = setTimeout(() => pushSync(), 2500); } };
 async function pushSync(force) {
   const P = U.push; if (!P || !P.on || !D || !D.life) return;
-  const items = pushItems(), h = hashStr(JSON.stringify(items));
+  const items = pushItems(), sport = D.settings.sportPush, h = hashStr(JSON.stringify([items, sport]));
   if (!force && h === P.hash && Date.now() - (P.synced || 0) < 12 * 3600e3) return;
   try {
     const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
     if (!sub) { P.on = false; P.err = 'Das iPhone hat Push beendet. Bitte wieder einschalten.'; }
     else {
-      const r = await fetch(PUSH_API + '/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: P.id, sub: sub.toJSON(), items }) });
+      const r = await fetch(PUSH_API + '/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: P.id, sub: sub.toJSON(), items, sport }) });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       Object.assign(P, { hash: h, synced: Date.now(), n: items.length, err: null });
     }
@@ -713,7 +722,7 @@ function lfCard(o) {
   if (t.time && t.rem && t.rem.length) meta.push(`<span>${ico('bell')}${esc(fmtRem(t.rem[0], true))}${t.rem.length > 1 ? ' +' + (t.rem.length - 1) : ''}</span>`);
   if (inCal) meta.push(`<span title="Im Kalender">${ico('cal')}</span>`);
   return `<li class="lf-card${o.done ? ' done' : ''}" style="--c:${c[1]}"><button class="lf-chk" data-a="lfDone" data-k="${esc(o.k)}" aria-pressed="${o.done}" aria-label="${esc(t.title)} ${o.done ? 'wieder öffnen' : 'abhaken'}"><span>${ico('check')}</span></button>
-    <button class="lf-body" data-a="lfOpen" data-k="${esc(o.k)}">${t.time ? `<span class="lf-time">${esc(t.time)}</span>` : ''}<b>${esc(t.title)}</b><span class="lf-meta">${meta.join('')}</span></button></li>`;
+    <button class="lf-body" data-a="lfOpen" data-k="${esc(o.k)}">${t.time ? `<span class="lf-time">${esc(t.time)}</span>` : ''}<b>${esc(t.title)}</b><span class="lf-meta">${meta.join('')}</span></button>${t.cat === 'train' && !o.done && o.day === isoDay(Date.now()) ? `<button class="lf-go" data-a="lfStart" data-k="${esc(o.k)}" aria-label="${esc(t.title)} starten">${ico('train')}<span>Start</span></button>` : ''}</li>`;
 }
 function lifeWeek(today) {
   const L = D.life, mon = U.lfWeek, days = [...Array(7)].map((_, i) => addDays(mon, i)), cur = monOf(today) === mon, next = addDays(monOf(today), 7);
@@ -824,14 +833,14 @@ function lifeSheet(t, preset = {}) {
 // Trainings einer Woche festlegen
 function planSheet(mon) {
   const L = D.life, ex = gymTasks(mon), days = [...Array(7)].map((_, i) => addDays(mon, i)), today = isoDay(Date.now());
-  const title = (ex[0] && ex[0].title) || 'Training', rem = (ex[0] && ex[0].rem) || L.gymRem || [60], dur = (ex[0] && ex[0].dur) || L.gymDur || 90;
-  const names = [...new Set(D.plans.flatMap(p => p.days.map(d => d.name)))];
+  const rem = (ex[0] && ex[0].rem) || L.gymRem || [60], dur = (ex[0] && ex[0].dur) || L.gymDur || 90;
+  const pdays = D.plans.flatMap(p => p.days.map(d => ({ v: p.id + '|' + d.id, l: (D.plans.length > 1 ? p.name + ' · ' : '') + d.name })));
+  const pd = (ex[0] && ex[0].pday) || L.gymDay || (pdays[0] && pdays[0].v) || '';
   openSheet(() => `<div class="sh row"><h2 class="grow">Trainings KW ${kwOf(mon)}</h2><button class="btn ghost" data-a="sheetClose">Abbrechen</button></div>
   <form id="planForm" class="lf-form stack" data-w="${mon}" novalidate>
     <p class="sm mut" style="margin:0">${esc(wkRange(mon))}. Tage antippen und Uhrzeit wählen.</p>
     <ul class="lf-plan">${days.map(d => { const e = ex.find(x => x.date === d), past = d < today; return `<li><label class="lf-pd"><input type="checkbox" name="on" value="${d}" ${e ? 'checked' : ''} ${past && !e ? 'disabled' : ''}><span><b>${WLONG[wdOf(d)]}</b><small>${dShort(d)}${past ? ' · vorbei' : ''}</small></span></label><input class="inp" type="time" name="t-${d}" value="${esc((e && e.time) || L.gymTime || '18:00')}" aria-label="Uhrzeit ${WLONG[wdOf(d)]}" ${past && !e ? 'disabled' : ''}></li>`; }).join('')}</ul>
-    <div class="lf-two"><label class="field"><span>Bezeichnung</span><input class="inp" name="title" value="${esc(title)}" list="lfNames" maxlength="60"></label><label class="field"><span>Dauer</span><select class="inp" name="dur">${[45, 60, 75, 90, 120].map(n => `<option value="${n}" ${dur === n ? 'selected' : ''}>${n} Min.</option>`).join('')}</select></label></div>
-    <datalist id="lfNames">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+    <div class="lf-two"><label class="field"><span>Trainingstag</span><select class="inp" name="pday">${pdays.map(o => `<option value="${esc(o.v)}" ${o.v === pd ? 'selected' : ''}>${esc(o.l)}</option>`).join('')}<option value="" ${pd ? '' : 'selected'}>Freies Training</option></select></label><label class="field"><span>Dauer</span><select class="inp" name="dur">${[45, 60, 75, 90, 120].map(n => `<option value="${n}" ${dur === n ? 'selected' : ''}>${n} Min.</option>`).join('')}</select></label></div>
     <fieldset><legend class="lab">Erinnerungen</legend><div class="ck">${REMS.map(([m]) => `<label><input type="checkbox" name="rem" value="${m}" ${rem.includes(m) ? 'checked' : ''}><span>${ico('bell')}${esc(fmtRem(m, true))}</span></label>`).join('')}</div></fieldset>
     <label class="tog acc"><input type="checkbox" name="cal" checked> Danach in den Kalender übernehmen</label>
     <button class="btn pri lg blk" type="submit">Speichern</button>
@@ -847,7 +856,7 @@ function occSheet(k) {
     ${t.time ? `<dt>Erinnerungen</dt><dd>${t.rem.length ? esc(t.rem.map(m => fmtRem(m)).join(', ')) : 'keine'}</dd><dt>Kalender</dt><dd>${t.cal === calSig(t) ? 'übernommen' : t.cal ? 'geändert, noch nicht übernommen' : 'noch nicht übernommen'}</dd>` : ''}</dl>
   ${t.note ? `<p class="lf-note">${esc(t.note)}</p>` : ''}
   <div class="stack" style="margin-top:16px"><button class="btn lg blk ${done ? '' : 'pri'}" data-a="lfDone" data-k="${esc(k)}" data-close="1">${done ? 'Wieder öffnen' : `${ico('check')} Erledigt`}</button>
-    ${t.cat === 'train' && day === today && !done ? `<button class="btn lg blk" data-a="toGym">${ico('train')} Zum Training</button>` : ''}
+    ${t.cat === 'train' && day === today && !done ? `<button class="btn lg blk" data-a="lfStart" data-k="${esc(k)}">${ico('train')} ${esc(t.title)} starten</button>` : ''}
     ${t.kind === 'once' && !done ? `<div class="lf-two">${day !== today ? `<button class="btn" data-a="lfMove" data-id="${t.id}" data-d="${today}">Auf heute</button>` : ''}<button class="btn" data-a="lfMove" data-id="${t.id}" data-d="${addDays(day < today ? today : day, 1)}">Auf morgen</button></div>` : ''}
     ${t.kind === 'repeat' && !done ? `<button class="btn lg blk" data-a="lfSkip" data-k="${esc(k)}">Dieses Mal auslassen</button>` : ''}
     <button class="btn lg blk ghost" data-a="lfEdit" data-id="${t.id}">${ico('edit')} Bearbeiten</button></div>`; });
@@ -875,16 +884,17 @@ async function lifeSubmit(f) {
     renderLife(); toast(id ? 'Aufgabe gespeichert' : 'Aufgabe erstellt'); return;
   }
   if (f.id === 'planForm') {
-    const mon = f.dataset.w, on = fd.getAll('on'), title = (fd.get('title') || '').trim() || 'Training', dur = +fd.get('dur') || 90, rem = fd.getAll('rem').map(Number).sort((a, b) => a - b);
+    const pday = fd.get('pday') || '', [pp, dd] = pday.split('|'), pobj = D.plans.find(x => x.id === pp), dobj = pobj && pobj.days.find(x => x.id === dd);
+    const mon = f.dataset.w, on = fd.getAll('on'), title = dobj ? dobj.name : 'Training', dur = +fd.get('dur') || 90, rem = fd.getAll('rem').map(Number).sort((a, b) => a - b);
     for (const d of [...Array(7)].map((_, i) => addDays(mon, i))) {
       const e = gymTasks(mon).find(x => x.date === d), time = fd.get('t-' + d) || L.gymTime || '18:00';
       if (on.includes(d)) {
-        const v = { title, cat: 'train', kind: 'once', date: d, days: [], every: 1, from: null, time, dur, rem, gym: true };
+        const v = { title, cat: 'train', kind: 'once', date: d, days: [], every: 1, from: null, time, dur, rem, gym: true, pday: dobj ? pday : '' };
         if (e) Object.assign(e, v); else L.tasks.push({ id: uid(), created: Date.now(), seq: 0, note: '', ...v });
         L.gymTime = time;
       } else if (e) { L.tasks = L.tasks.filter(x => x !== e); delete L.done[e.id + '|' + d]; }
     }
-    L.gymRem = rem; L.gymDur = dur;
+    L.gymRem = rem; L.gymDur = dur; L.gymDay = pday;
     closeSheet(); U.lfWeek = mon; U.lfView = 'week'; U.lfDay = null;
     if (fd.get('cal') && calPending().n) await lifeCal(false); else await save();
     renderLife(); toast(on.length ? `${on.length} ${on.length === 1 ? 'Training' : 'Trainings'} für KW ${kwOf(mon)} geplant` : `Keine Trainings in KW ${kwOf(mon)}`);
@@ -900,6 +910,210 @@ function lifeToggle(k) {
   const L = D.life;
   if (L.done[k]) delete L.done[k]; else L.done[k] = Date.now();
   save();
+}
+
+/* ---------- Scheibenrechner ---------- */
+const PLATES = [25, 20, 15, 10, 5, 2.5, 1.25, 0.5];
+const PLATE_COL = { 25: '#c8102e', 20: '#1f4fa8', 15: '#e0b100', 10: '#2f8f3a', 5: '#f4f4f2', 2.5: '#26272b', 1.25: '#a7a9ac', 0.5: '#c9cacc' };
+const PLATE_H = { 25: 100, 20: 92, 15: 82, 10: 72, 5: 56, 2.5: 46, 1.25: 38, 0.5: 32 };
+// Grundgewicht (Stange oder Schlitten) oder null, wenn die Übung keine Scheiben nutzt
+function plateBase(it) {
+  const e = getEx(it.exId) || {}, dv = it.varId && it.varId !== 'std' ? getDev(it.varId) : null;
+  if (dv && dv.plates) return +dv.base || 0;
+  if (e.eq === 'lh') return +D.settings.plates.bar || 0;
+  return null;
+}
+function plateCalc(w, base) {
+  if (!(w > 0)) return null;
+  let side = r2((w - base) / 2);
+  if (side < 0) return { under: true, list: [], rest: 0 };
+  const list = [];
+  for (const p of (D.settings.plates.have || PLATES).slice().sort((a, b) => b - a)) while (side >= p - 1e-9) { list.push(p); side = r2(side - p); }
+  return { list, rest: side };
+}
+function plateText(pc) {
+  if (!pc) return 'Gewicht eingeben';
+  if (pc.under) return 'Weniger als das Grundgewicht';
+  const n = {}; for (const p of pc.list) n[p] = (n[p] || 0) + 1;
+  const t = Object.keys(n).map(Number).sort((a, b) => b - a).map(p => (n[p] > 1 ? n[p] + '× ' : '') + fmtN(p)).join(' · ');
+  return (t ? t + ' kg' : 'keine Scheiben') + (pc.rest > 0 ? ` (fehlt ${fmtN(pc.rest * 2)} kg)` : '');
+}
+function plateSheet() {
+  const it = curItem(); if (!it) return '';
+  const s = selSet(it) || draftOf(it), w = s.w, base = plateBase(it), pc = plateCalc(w, base), dv = it.varId && it.varId !== 'std' ? getDev(it.varId) : null;
+  const plate = p => `<i style="--h:${PLATE_H[p] || 30}%;--c:${PLATE_COL[p] || '#999'}" class="${p === 5 || p === 0.5 || p === 1.25 ? 'lt' : ''}"><span>${fmtN(p)}</span></i>`;
+  const side = pc && !pc.under ? pc.list : [];
+  return `<div class="sh row"><h2 class="grow">Scheiben</h2><button class="btn ghost" data-a="sheetClose">Fertig</button></div>
+  <p class="pl-tot"><b>${w > 0 ? fmtN(w) : '–'}</b> kg gesamt · Grundgewicht ${fmtN(base)} kg</p>
+  <div class="plv" aria-hidden="true"><div class="pl-l">${side.slice().reverse().map(plate).join('')}</div><div class="pl-bar"></div><div class="pl-r">${side.map(plate).join('')}</div></div>
+  <p class="pl-side" role="status"><span>Pro Seite</span><b>${esc(plateText(pc))}</b></p>
+  ${dv && dv.plates ? `<p class="note">Grundgewicht des Geräts «${esc(devLabel(dv))}»: ${fmtN(base)} kg. Ändern unter Übungen → Geräte.</p>`
+    : `<div class="field"><span>Stange</span><div class="segc" role="radiogroup" aria-label="Stangengewicht">${[20, 15, 10, 0].map(b => `<button role="radio" data-a="plateBar" data-v="${b}" aria-checked="${+D.settings.plates.bar === b}">${b ? b + ' kg' : 'ohne'}</button>`).join('')}</div></div>`}
+  <p class="note" style="margin-top:12px">Verfügbare Scheiben stellst du unter Gym → Einstellungen ein.</p>`;
+}
+
+/* ---------- Sport: Resultate, Tabellen, Push vor Spielbeginn ---------- */
+async function loadSportExtra(force) {
+  if (!U.sportX) { try { U.sportX = await KV.get('sportx'); } catch (e) { } }
+  if (!force && U.sportXAt && Date.now() - U.sportXAt < 10 * 60e3) return;
+  try {
+    const r = await fetch('sport/extra.json', { cache: 'no-cache' }); if (!r.ok) throw new Error();
+    U.sportX = await r.json(); U.sportXAt = Date.now(); KV.set('sportx', U.sportX).catch(() => { });
+  } catch (e) { }
+  if (U.mode === 'sport' && (U.sportView === 'results' || U.sportView === 'tables')) renderSport();
+  if (U.mode === 'app' && U.appView === 'review' && !U.sheet) render();
+}
+const HL = /SC Bern|Real Madrid/;
+function sportResults() {
+  const x = U.sportX, hide = D.settings.sportHide || [];
+  if (!x) return `<div class="card empty sec">Resultate werden geladen …</div>`;
+  const list = (x.results || []).filter(r => !hide.length || ![r.src, ...(r.also || [])].every(k => hide.includes(k)));
+  if (!list.length) return `<div class="card empty sec">Keine Resultate in den letzten 7 Tagen.</div>`;
+  let h = '', cur = '';
+  for (const r of list) {
+    const day = zhDay(r.start);
+    if (day !== cur) { if (cur) h += '</ol>'; h += `<h3 class="sp-day">${esc(new Date(day + 'T12:00:00').toLocaleDateString('de-CH', { weekday: 'long', day: 'numeric', month: 'long' }))}</h3><ol class="sp-list">`; cur = day; }
+    const tags = [r.src, ...(r.also || [])].filter((v, i, a) => SPORTS[v] && a.indexOf(v) === i).map(t => `<i class="sp-tag ${t}">${SPORTS[t][1]}</i>`).join('');
+    if (r.podium) h += `<li class="sp-it rs"><div class="tx"><div class="t1">${esc(r.title)}</div><ol class="pod">${r.podium.map((p, i) => `<li><b>${i + 1}.</b> ${esc(p)}</li>`).join('')}</ol><div class="t2">${tags} Formel 1</div></div></li>`;
+    else {
+      const [a, b] = r.score.split(':');
+      h += `<li class="sp-it rs"><div class="tx"><div class="rs-row"><span class="${r.win === 'h' ? 'w' : ''}${HL.test(r.home) ? ' me' : ''}">${esc(r.home)}</span><b class="sc">${esc(a)}<i>:</i>${esc(b)}</b><span class="${r.win === 'a' ? 'w' : ''}${HL.test(r.away) ? ' me' : ''}">${esc(r.away)}</span></div><div class="t2">${tags} ${esc(r.comp)}${r.note ? ' · ' + esc(r.note) : ''}</div></div></li>`;
+    }
+  }
+  return h + '</ol><p class="xs mut" style="text-align:center;margin-top:14px">Letzte 7 Tage. Für Euro Hockey Tour und WM gibt es keine freie Resultat-Quelle.</p>';
+}
+function sportTables() {
+  const x = U.sportX, k = U.sportTab || 'nl';
+  const seg = `<div class="segc" role="tablist" aria-label="Tabelle" style="margin-top:14px">${[['nl', 'National League'], ['ucl', 'Champions League']].map(([v, l]) => `<button role="tab" data-a="sportTab" data-v="${v}" aria-selected="${k === v}">${l}</button>`).join('')}</div>`;
+  if (!x || !x.tables || !x.tables[k]) return seg + `<div class="card empty sec">Tabelle wird geladen …</div>`;
+  const t = x.tables[k], zone = p => k === 'nl' ? (p <= 6 ? 'z1' : p <= 10 ? 'z2' : 'z3') : (p <= 8 ? 'z1' : p <= 24 ? 'z2' : 'z3');
+  const legend = k === 'nl' ? [['z1', 'Playoffs (1–6)'], ['z2', 'Play-in (7–10)']] : [['z1', 'Achtelfinal (1–8)'], ['z2', 'Playoffs (9–24)']];
+  return seg + `<table class="tbl"><caption class="sr-cap">${esc(t.name)}</caption><thead><tr><th scope="col">#</th><th scope="col" class="tm">Team</th><th scope="col">Sp.</th><th scope="col">Diff.</th><th scope="col">Pkt.</th></tr></thead><tbody>${t.rows.map(r => `<tr class="${zone(r.pos)}${HL.test(r.team) ? ' me' : ''}"><td>${r.pos}</td><td class="tm">${esc(r.team)}</td><td>${r.gp}</td><td>${r.diff > 0 ? '+' + r.diff : r.diff}</td><td><b>${r.pts}</b></td></tr>`).join('')}</tbody></table>
+  <p class="tbl-leg">${legend.map(([c, l]) => `<span><i class="${c}"></i>${l}</span>`).join('')}</p>
+  <p class="xs mut" style="text-align:center">${esc(t.name)} · Stand ${esc(new Date(x.updated).toLocaleString('de-CH', { ...ZH, day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }))}</p>`;
+}
+function sportPushCard() {
+  const P = D.settings.sportPush || { comps: [], lead: 30 }, on = U.push && U.push.on;
+  return `<section class="sset"><h2>Push vor Spielbeginn</h2><div class="card stack">
+    ${on ? `<p class="sm mut" style="margin:0">Fittrack meldet sich vor jedem Spiel der gewählten Wettbewerbe, auch wenn sich die Anspielzeit ändert.</p>
+    <div class="ck">${Object.entries(SPORTS).map(([k, v]) => `<label><input type="checkbox" data-c="sportPush" data-k="${k}" ${P.comps.includes(k) ? 'checked' : ''}><span><i class="sp-tag ${k}">${v[1]}</i>${esc(v[0])}</span></label>`).join('')}</div>
+    <label class="field"><span>Wann</span><select class="inp" data-c="sportLead">${[[5, '5 Min.'], [15, '15 Min.'], [30, '30 Min.'], [60, '1 Std.'], [120, '2 Std.']].map(([m, l]) => `<option value="${m}" ${P.lead === m ? 'selected' : ''}>${l} vor Beginn</option>`).join('')}</select></label>`
+    : `<p class="sm mut" style="margin:0">Dafür müssen Push-Mitteilungen eingeschaltet sein.</p><button class="lf-line" data-a="appSet" style="margin:0">${ico('bell')}<span class="grow">Push-Mitteilungen</span><span class="lnk">Einschalten</span></button>`}
+  </div></section>`;
+}
+
+/* ---------- Automatische Sicherung (verschlüsselt auf dem eigenen Server) ---------- */
+const B32 = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const newCode = () => [...crypto.getRandomValues(new Uint8Array(20))].map(b => B32[b % B32.length]).join('').replace(/(.{5})(?=.)/g, '$1-');
+const normCode = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/(.{5})(?=.)/g, '$1-');
+const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+const b64 = buf => { let s = ''; const a = new Uint8Array(buf); for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode(...a.subarray(i, i + 0x8000)); return btoa(s); };
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function bkKeys(code) {
+  const c = normCode(code), enc = new TextEncoder();
+  const bid = hex(await crypto.subtle.digest('SHA-256', enc.encode('fittrack-backup-id:' + c))).slice(0, 32);
+  const base = await crypto.subtle.importKey('raw', enc.encode(c), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: enc.encode('fittrack-backup-v1'), iterations: 150000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  return { bid, key };
+}
+async function zip(bytes, dir) {
+  if (typeof CompressionStream === 'undefined') return null;
+  const s = new Blob([bytes]).stream().pipeThrough(dir ? new CompressionStream('gzip') : new DecompressionStream('gzip'));
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
+const bkPayload = () => JSON.stringify({ app: 'fittrack', v: 1, exported: new Date().toISOString(), data: D, photos: U.photos });
+let bkT = 0, bkBusy = false;
+const backupSoon = () => { if (U.bk && U.bk.on) { clearTimeout(bkT); bkT = setTimeout(() => backupRun(), 8000); } };
+async function backupRun(force) {
+  const B = U.bk; if (!B || !B.on || bkBusy || !D) return;
+  const json = bkPayload(), h = hashStr(json), today = isoDay(Date.now());
+  if (!force && B.hash === h && B.day === today) return;
+  if (!force && B.day === today && Date.now() - (B.at || 0) < 30 * 60e3) { clearTimeout(bkT); bkT = setTimeout(() => backupRun(), 30 * 60e3 - (Date.now() - (B.at || 0))); return; }
+  bkBusy = true;
+  try {
+    const { bid, key } = await bkKeys(B.code);
+    let bytes = new TextEncoder().encode(json), z = false;
+    const zz = await zip(bytes, true).catch(() => null); if (zz) { bytes = zz; z = true; }
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, bytes);
+    const r = await fetch(PUSH_API + '/backup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bid, day: today, data: b64(ct), iv: b64(iv), z, v: 1 }) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    Object.assign(B, { hash: h, day: today, at: Date.now(), err: null });
+  } catch (e) { B.err = navigator.onLine ? 'Sicherung fehlgeschlagen (' + (e.message || e) + '). Wird wiederholt.' : 'Offline. Die Sicherung wird nachgeholt.'; }
+  bkBusy = false;
+  await KV.set('backup', B);
+  if (U.mode === 'app' && U.appView === 'settings' && !U.sheet) render();
+}
+async function backupList(code) {
+  const { bid } = await bkKeys(code);
+  const r = await fetch(PUSH_API + '/backups', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bid }) });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return (await r.json()).list || [];
+}
+async function backupFetch(code, day) {
+  const { bid, key } = await bkKeys(code);
+  const r = await fetch(PUSH_API + '/restore', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bid, day }) });
+  if (!r.ok) throw new Error(r.status === 404 ? 'Sicherung nicht gefunden' : 'HTTP ' + r.status);
+  const o = await r.json();
+  let bytes;
+  try { bytes = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(o.iv) }, key, unb64(o.data))); } catch (e) { throw new Error('Code passt nicht zu dieser Sicherung'); }
+  if (o.z) bytes = await zip(bytes, false);
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+function backupCard() {
+  const B = U.bk || {};
+  if (!B.on) return `<div class="card stack"><div class="row" style="align-items:flex-start"><span class="lf-ic teal">${ico('db')}</span><div class="grow"><b>Automatische Sicherung</b><div class="sm mut">Einmal täglich, verschlüsselt auf deinem Fittrack-Server. Behalten werden die letzten 7 Tage. Ohne deinen Code kann niemand die Daten lesen, auch der Server nicht.</div></div></div>
+    <button class="btn pri blk lg" data-a="bkOn">Automatische Sicherung einschalten</button>
+    <button class="btn blk" data-a="bkRestore">Mit Code wiederherstellen</button></div>`;
+  const last = B.at ? new Date(B.at).toLocaleString('de-CH', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'noch keine';
+  return `<div class="card stack"><div class="row" style="align-items:flex-start"><span class="lf-ic teal">${ico('db')}</span><div class="grow"><b class="lf-on">${ico('check')} Automatische Sicherung aktiv</b><div class="sm mut">Letzte Sicherung: ${esc(last)} · täglich, 7 Tage aufbewahrt</div>${B.err ? `<p class="note lf-err" role="status">${esc(B.err)}</p>` : ''}</div></div>
+    <div class="bk-code"><span>Dein Wiederherstellungs-Code</span><b>${esc(B.code)}</b><small>Bewahre ihn ausserhalb von Fittrack auf, z. B. in Notizen oder im Passwort-Manager. Ohne Code lässt sich nichts wiederherstellen.</small></div>
+    <div class="lf-two"><button class="btn" data-a="bkCopy">Code kopieren</button><button class="btn" data-a="bkNow">Jetzt sichern</button></div>
+    <button class="btn blk" data-a="bkRestore">Sicherung wiederherstellen</button>
+    <button class="btn blk ghost dng" data-a="bkOff">Ausschalten</button></div>`;
+}
+function restoreSheet() {
+  const R = U.bkR || {};
+  return `<div class="sh row"><h2 class="grow">Wiederherstellen</h2><button class="btn ghost" data-a="sheetClose">Abbrechen</button></div>
+  <form id="bkForm" class="stack" novalidate><label class="field"><span>Wiederherstellungs-Code</span><input class="inp big" name="code" value="${esc(R.code || (U.bk && U.bk.code) || '')}" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+  <button class="btn pri blk lg" type="submit">${R.busy ? 'Suche …' : 'Sicherungen suchen'}</button></form>
+  ${R.err ? `<p class="note lf-err" role="status">${esc(R.err)}</p>` : ''}
+  ${R.list ? (R.list.length ? `<ul class="lf-list sec">${R.list.map(b => `<li><button class="lf-row" data-a="bkPick" data-d="${b.day}" style="--c:var(--teal)"><span class="lf-dot"></span><span class="grow"><b>${esc(dLong(b.day))}</b><span class="sm mut">${b.at ? 'gesichert um ' + fmtTime(b.at) + ' · ' : ''}${fmtN((b.size || 0) / 1.37 / 1024, 0)} KB</span></span>${ico('chev', 'ico mut')}</button></li>`).join('')}</ul>` : `<p class="note sec">Keine Sicherungen zu diesem Code gefunden.</p>`) : ''}`;
+}
+
+/* ---------- Wochenrückblick ---------- */
+function reviewWeek() { const t = isoDay(Date.now()), wd = wdOf(t); return wd === 1 || wd === 2 ? addDays(monOf(t), -7) : monOf(t); }
+function renderReview() {
+  const mon = U.rvWeek || reviewWeek(), end = addDays(mon, 7), t0 = parseDay(mon), t1 = parseDay(end), today = isoDay(Date.now());
+  const ss = D.sessions.filter(s => s.start >= t0 && s.start < t1), goal = D.settings.weekGoal || 3;
+  const dur = ss.reduce((a, s) => a + ((s.end || s.start) - s.start), 0);
+  const sets = ss.flatMap(s => s.items.flatMap(it => it.sets.filter(x => x.done !== false).map(x => ({ ...x, exId: it.exId }))));
+  const vol = sets.reduce((a, x) => a + (x.w > 0 && x.r > 0 ? x.w * x.r : 0), 0);
+  const prs = ss.flatMap(s => s.items.flatMap(it => it.sets.filter(x => x.pr).map(x => ({ ex: exName(it.exId), w: x.w, r: x.r })))).slice(0, 5);
+  const ws = D.weights.filter(w => w.t >= t0 && w.t < t1), prevW = D.weights.filter(w => w.t < t0).slice(-1)[0];
+  const lastW = ws.slice(-1)[0], dW = lastW && prevW ? r2(lastW.kg - prevW.kg) : null;
+  const days = [...Array(7)].map((_, i) => addDays(mon, i)), occ = days.flatMap(d => occs(d)).filter(o => o.day <= today);
+  const ldone = occ.filter(o => o.done).length;
+  const res = U.sportX ? (U.sportX.results || []).filter(r => { const d = zhDay(r.start); return d >= mon && d < end && (r.src === 'scb' || r.src === 'rma' || (r.also || []).includes('rma')); }) : [];
+  const nextMon = addDays(mon, 7), nx = (U.sport && U.sport.events || []).filter(e => { const d = e.allDay ? e.start : zhDay(e.start); return d >= nextMon && d < addDays(nextMon, 7) && !sportHidden(e); }).slice(0, 6);
+  const gym = gymTasks(nextMon);
+  const kpi = (v, l) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`;
+  const cur = mon === monOf(today);
+  return `<div class="top"><button class="iconbtn" data-a="home" aria-label="Zurück zur Startseite">${ico('back')}</button><div class="ttl">Wochenrückblick</div><span style="width:44px"></span></div>
+  <div class="lf-wk" style="margin-top:0"><button class="iconbtn" data-a="rvWeek" data-n="-1" aria-label="Vorherige Woche">${ico('prev')}</button><div class="grow"><b>KW ${kwOf(mon)}${cur ? ' · diese Woche' : ''}</b><span>${esc(wkRange(mon))}</span></div><button class="iconbtn" data-a="rvWeek" data-n="1" aria-label="Nächste Woche" ${mon >= monOf(today) ? 'disabled' : ''}>${ico('next')}</button></div>
+  <section class="rv sec"><h2>${ico('train')} Gym</h2>
+    <div class="rv-goal"><span class="wg-dots" aria-hidden="true">${Array.from({ length: Math.max(goal, ss.length) }, (_, i) => `<i class="${i < ss.length ? 'on' : ''}"></i>`).join('')}</span><b>${ss.length} von ${goal} Trainings</b>${ss.length >= goal ? '<span class="badge acc">Ziel erreicht</span>' : ''}</div>
+    <div class="kpis">${kpi(ss.length ? fmtHM(dur) : '–', 'Trainingszeit')}${kpi(vol ? fmtN(vol / 1000, 1) + ' t' : '–', 'Volumen')}${kpi(prs.length ? prs.length : '0', 'Bestleistungen')}${kpi(dW == null ? (lastW ? fmtN(lastW.kg, 1) + ' kg' : '–') : (dW > 0 ? '+' : '') + fmtN(dW, 1) + ' kg', dW == null ? 'Körpergewicht' : 'Gewicht zur Vorwoche')}</div>
+    ${prs.length ? `<ul class="rv-list">${prs.map(p => `<li><i class="prb">PR</i> ${esc(p.ex)} · ${fmtN(p.w)} kg × ${p.r}</li>`).join('')}</ul>` : ''}</section>
+  <section class="rv sec"><h2>${ico('life')} Life</h2>
+    <div class="kpis">${kpi(occ.length ? ldone + ' / ' + occ.length : '–', 'Aufgaben erledigt')}${kpi(occ.length ? Math.round(ldone / occ.length * 100) + ' %' : '–', 'Quote')}</div>
+    ${occ.length - ldone ? `<p class="sm mut">${occ.length - ldone} ${occ.length - ldone === 1 ? 'Aufgabe blieb' : 'Aufgaben blieben'} offen.</p>` : ''}</section>
+  <section class="rv sec"><h2>${ico('sport')} Sport</h2>
+    ${res.length ? `<ul class="rv-list">${res.map(r => `<li><b>${esc(r.home)} ${esc(r.score)} ${esc(r.away)}</b>${r.note ? ' ' + esc(r.note) : ''}</li>`).join('')}</ul>` : `<p class="sm mut">Keine Resultate von SC Bern oder Real Madrid in dieser Woche.</p>`}
+    ${nx.length ? `<h3 class="rv-h">Nächste Woche</h3><ul class="rv-list">${nx.map(e => `<li>${esc((e.allDay ? new Date(e.start + 'T12:00') : new Date(e.start)).toLocaleDateString('de-CH', { ...ZH, weekday: 'short' }))} ${e.allDay || e.tbd ? '' : esc(new Date(e.start).toLocaleTimeString('de-CH', { ...ZH, hour: '2-digit', minute: '2-digit' }))} · ${esc(e.title)}</li>`).join('')}</ul>` : ''}</section>
+  <section class="rv sec"><h2>${ico('cal')} Nächste Woche</h2>
+    ${gym.length ? `<p class="sm" style="margin:0 0 10px">${gym.length} ${gym.length === 1 ? 'Training' : 'Trainings'} geplant: ${gym.sort((a, b) => a.date < b.date ? -1 : 1).map(t => WD[wdOf(t.date)] + ' ' + t.time).join(', ')}</p><button class="btn blk" data-a="rvPlan" data-w="${nextMon}">Ändern</button>`
+    : `<p class="sm mut" style="margin:0 0 10px">Noch keine Trainings für KW ${kwOf(nextMon)} geplant.</p><button class="btn pri blk lg" data-a="rvPlan" data-w="${nextMon}">Gym-Zeiten planen</button>`}</section>`;
 }
 
 /* ---------- Ansicht: Training / Pläne ---------- */
@@ -1053,6 +1267,8 @@ VIEWS.devEdit = ({ id, ex }) => {
     <label class="field"><span>Einstellung am Gerät</span><input class="inp" name="setup" value="${esc(id ? D.setup['dev:' + id] || '' : '')}" placeholder="z. B. Sitz 4, Lehne 2, Griff unten" autocomplete="off"></label>
     <label class="field"><span>Übung (Bewegung)</span><select class="inp" name="ex"><option value="">– keine –</option>${exs.map(x => `<option value="${x.id}" ${x.id === d.ex ? 'selected' : ''}>${esc(x.n)}</option>`).join('')}</select></label>
     <label class="tog"><input type="checkbox" name="hyp" ${d.hyp ? 'checked' : ''}> Hypertrophie-Modus verfügbar</label>
+    <label class="tog"><input type="checkbox" name="plates" ${d.plates ? 'checked' : ''}> Mit Scheiben beladen (Scheibenrechner)</label>
+    <label class="field"><span>Grundgewicht ohne Scheiben (kg)</span><input class="inp" name="base" inputmode="decimal" value="${d.base != null ? esc(d.base) : ''}" placeholder="z. B. 0 oder 20"></label>
     <p class="note">Geräte derselben Übung kannst du im Training gegeneinander tauschen.</p>
     <button class="btn pri lg blk" type="submit">Speichern</button>
     ${id && !BDEV[id] ? `<button class="btn blk ghost dng" type="button" data-a="devDel" data-id="${id}">Gerät löschen</button>` : ''}
@@ -1235,6 +1451,11 @@ VIEWS.mehr = () => {
     <p class="note" style="margin:0">Beispiel: 50 kg Basisgewicht · ${fmtN(ecc(50, s.hyp))} kg beim Zurückführen. Die App dokumentiert die Einstellung, sie steuert das Gerät nicht. Welche Geräte den Modus haben, legst du unter Übungen → Geräte fest.</p>
     <hr><b>Gewichtsschritte für − / +</b><div class="kpis" style="margin-top:0">${Object.entries(EQUIP).map(([k, l]) => `<label class="field"><span>${l}</span><input class="inp" inputmode="decimal" data-c="step" data-k="${k}" value="${s.step[k]}"></label>`).join('')}</div>
   </div></section>
+  <section class="sset"><h2>Scheibenrechner</h2><div class="card stack">
+    <p class="sm mut" style="margin:0">Für Langhantel-Übungen und Geräte, die du unter Übungen → Geräte als «mit Scheiben beladen» markierst.</p>
+    <label class="field"><span>Gewicht der Langhantel-Stange (kg)</span><input class="inp" inputmode="decimal" data-c="plateBarIn" value="${fmtN(s.plates.bar)}"></label>
+    <fieldset class="lf-form" style="border:0;padding:0;margin:0"><legend class="lab">Vorhandene Scheiben</legend><div class="ck">${PLATES.map(p => `<label><input type="checkbox" data-c="plateHave" data-k="${p}" ${s.plates.have.includes(p) ? 'checked' : ''}><span>${fmtN(p)} kg</span></label>`).join('')}</div></fieldset>
+  </div></section>
   <section class="sset"><h2>Info</h2><div class="list">
     <details class="li-d"><summary>So rechnet die App</summary><div class="sm stack">
       <p style="margin:0"><b>e1RM (geschätzte Maximalkraft)</b> nach Epley: Gewicht × (1 + Wiederholungen / 30). Nur für Sätze mit Gewicht über 0 kg und 1–12 Wiederholungen; bei 1 Wiederholung gilt das Gewicht selbst.</p>
@@ -1249,6 +1470,7 @@ VIEWS.mehr = () => {
 /* ---------- App-Seiten: Einstellungen (bereichsübergreifend) und Mitteilungen ---------- */
 function renderApp() {
   const v = U.appView || 'settings', n = unread();
+  if (v === 'review') { $('#app').innerHTML = renderReview(); $('#tabs').innerHTML = ''; return; }
   const back = `<button class="iconbtn" data-a="home" aria-label="Zurück zur Startseite">${ico('back')}</button>`;
   let h;
   if (v === 'inbox') {
@@ -1273,12 +1495,14 @@ function renderApp() {
     <div class="segc" role="radiogroup" aria-label="Erscheinungsbild">${[['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']].map(([k, l]) => `<button role="radio" data-a="theme" data-v="${k}" aria-checked="${th === k}">${l}</button>`).join('')}</div>
     <p class="note" style="margin:8px 0 0">«Automatisch» folgt der Einstellung deines iPhones.</p></div></section>
   <section class="sset"><h2>Mitteilungen</h2>${pushCard()}
-    <button class="lf-line" data-a="inbox">${ico('bell')}<span class="grow">Alle Mitteilungen</span><span class="lnk">${n ? n + ' ungelesen' : 'Ansehen'}</span></button></section>
-  <section class="sset"><h2>Daten und Sicherung</h2><div class="card stack">
+    <label class="lf-sw" style="margin-top:10px"><input type="checkbox" role="switch" data-c="review" ${D.settings.review !== false ? 'checked' : ''}><span class="grow"><b>Wochenrückblick</b><small>Am Planungstag der Wochenplanung (Standard Sonntag 18:00) als Mitteilung</small></span></label>
+    <button class="lf-line" data-a="inbox">${ico('bell')}<span class="grow">Alle Mitteilungen</span><span class="lnk">${n ? n + ' ungelesen' : 'Ansehen'}</span></button>
+    <button class="lf-line" data-a="review">${ico('dash')}<span class="grow">Wochenrückblick ansehen</span><span class="lnk">KW ${kwOf(reviewWeek())}</span></button></section>
+  <section class="sset"><h2>Daten und Sicherung</h2>${backupCard()}<div class="card stack" style="margin-top:12px">
     <p style="margin:0">Alle Daten liegen nur auf diesem iPhone. Wenn du die App vom Home-Bildschirm löschst, gehen sie verloren. Sichere deshalb regelmässig, z. B. in «Dateien» oder iCloud Drive.</p>
-    <p class="sm mut" style="margin:0">Letzte Sicherung: ${le} · ${D.sessions.length} Trainings · ${D.weights.length} Gewichtseinträge · ${D.life.tasks.length} Aufgaben</p>
-    <button class="btn pri blk lg" data-a="export">Daten exportieren</button>
-    <label class="btn blk lg">Sicherung wiederherstellen<input type="file" accept="application/json,.json" hidden data-c="import"></label>
+    <p class="sm mut" style="margin:0">Letzter Datei-Export: ${le} · ${D.sessions.length} Trainings · ${D.weights.length} Gewichtseinträge · ${D.life.tasks.length} Aufgaben</p>
+    <button class="btn blk" data-a="export">Als Datei exportieren</button>
+    <label class="btn blk">Aus Datei wiederherstellen<input type="file" accept="application/json,.json" hidden data-c="import"></label>
     <button class="btn blk" data-a="update">Nach Updates suchen</button>
     <p class="xs mut" id="persist" style="margin:0"></p>
   </div></section>
@@ -1450,6 +1674,7 @@ function drawWork() {
       <div class="stp"><button data-a="inc" data-f="r" data-d="-1" aria-label="Wiederholungen verringern">−</button><label><input id="inR" inputmode="numeric" enterkeyhint="done" autocomplete="off" data-c="r" value="${cur.r ?? ''}" placeholder="–" aria-label="Wiederholungen"><small>Wdh${it.t && (it.t.rmin || it.t.rmax) ? ' · Ziel ' + (it.t.rmin || '') + (it.t.rmax && it.t.rmax !== it.t.rmin ? '–' + it.t.rmax : '') : ''}</small></label><button data-a="inc" data-f="r" data-d="1" aria-label="Wiederholungen erhöhen">+</button></div>
     </div>
     ${hypOK ? `<div class="hrow"><label class="tog"><input type="checkbox" data-c="hypItem" ${it.hyp ? 'checked' : ''}> Hypertrophie</label><span class="xs mut">gilt für alle Sätze</span></div>${hinfo ? `<div class="hinfo">${esc(hinfo)}</div>` : ''}` : ''}
+    ${plateBase(it) != null ? `<button class="plrow" data-a="plates"><span>Scheiben pro Seite</span><b id="plSum">${esc(plateText(plateCalc(cur.w, plateBase(it))))}</b>${ico('chev')}</button>` : ''}
     <div class="wact"><button class="iconbtn" data-a="exPrev" aria-label="Vorherige Übung" ${a.idx === 0 ? 'disabled' : ''}>${ico('prev')}</button>
       ${editingDone ? `<div class="row" style="gap:8px"><button class="btn lg grow dng" data-a="setDel">Löschen</button><button class="btn pri lg grow" data-a="setOk">Fertig</button></div>`
         : allDone && a.idx < a.items.length - 1 ? `<div class="row" style="gap:8px"><button class="btn lg grow" data-a="setConfirm" aria-label="Zusätzlichen Satz ${setNo} bestätigen">+ Satz ${setNo}</button><button class="btn pri lg grow" data-a="exNext">Weiter</button></div>`
@@ -1754,6 +1979,29 @@ const A = {
   setDel: async () => { const it = curItem(), s = selSet(it); if (!s) return; if (s.done && !await ask('Satz löschen?', fmtSet(s), 'Löschen', true)) return; it.sets = it.sets.filter(x => x.id !== s.id); it.sel = null; save(); drawWork(); }
 };
 Object.assign(A, {
+  review: () => { hideChooser(); closeSheet(); U.mode = 'app'; U.appView = 'review'; U.rvWeek = null; render(); window.scrollTo(0, 0); if (!U.sportX) loadSportExtra(); if (!U.sport) loadSport(); },
+  rvWeek: d => { U.rvWeek = addDays(U.rvWeek || reviewWeek(), 7 * +d.n); render(); },
+  rvPlan: d => { U.mode = 'life'; U.lfView = 'week'; U.lfWeek = d.w; render(); planSheet(d.w); },
+  plates: () => openSheet(plateSheet),
+  plateBar: d => { D.settings.plates.bar = +d.v; save(); drawSheet(); drawWork(); },
+  sportTab: d => { U.sportTab = d.v; renderSport(); },
+  lfStart: d => { const [id] = d.k.split('|'), t = D.life.tasks.find(x => x.id === id); closeSheet(); U.mode = 'gym'; U.tab = 'training'; U.stack = []; render(); const [p, dd] = ((t && t.pday) || '').split('|'); if (p && D.plans.some(x => x.id === p)) startTraining(p, dd); },
+  bkOn: async () => { U.bk = { on: true, code: (U.bk && U.bk.code) || newCode() }; await KV.set('backup', U.bk); render(); backupRun(true); },
+  bkOff: async () => { if (!await ask('Automatische Sicherung ausschalten?', 'Bereits gespeicherte Sicherungen werden nach 7 Tagen gelöscht.', 'Ausschalten', true)) return; U.bk = { on: false, code: U.bk.code }; await KV.set('backup', U.bk); render(); },
+  bkNow: async () => { toast('Sicherung läuft …'); await backupRun(true); toast(U.bk.err || 'Gesichert'); },
+  bkCopy: async () => { try { await navigator.clipboard.writeText(U.bk.code); toast('Code kopiert'); } catch (e) { toast(U.bk.code, { ms: 9000 }); } },
+  bkRestore: () => { U.bkR = {}; openSheet(restoreSheet); },
+  bkPick: async d => {
+    const R = U.bkR;
+    if (!await ask('Sicherung wiederherstellen?', `Stand vom ${esc(dLong(d.d))}. Die aktuellen Daten auf diesem Gerät werden ersetzt.`, 'Wiederherstellen', true)) return;
+    try {
+      const o = await backupFetch(R.code, d.d);
+      if (!o || !o.data || !Array.isArray(o.data.sessions)) throw new Error('Ungültige Sicherung');
+      D = migrate(o.data); U.photos = o.photos || {}; applyTheme(); await save(); await savePhotos();
+      U.bk = { on: true, code: normCode(R.code) }; await KV.set('backup', U.bk);
+      closeSheet(); render(); toast('Daten wiederhergestellt');
+    } catch (e) { R.err = e.message || String(e); drawSheet(); }
+  },
   home: () => { closeSheet(); U.stack = []; showChooser(true); window.scrollTo(0, 0); },
   inbox: () => { hideChooser(); closeSheet(); U.mode = 'app'; U.appView = 'inbox'; render(); window.scrollTo(0, 0); },
   appSet: () => { hideChooser(); closeSheet(); U.mode = 'app'; U.appView = 'settings'; render(); window.scrollTo(0, 0); },
@@ -1807,6 +2055,11 @@ const C = {
   import: (v, d, el) => { const f = el.files && el.files[0]; if (f) importData(f); el.value = ''; }
 };
 Object.assign(C, {
+  sportPush: (v, d, el) => { const P = D.settings.sportPush, c = new Set(P.comps); if (el.checked) c.add(d.k); else c.delete(d.k); P.comps = [...c]; save(); },
+  sportLead: v => { D.settings.sportPush.lead = +v; save(); },
+  plateHave: (v, d, el) => { const h = new Set(D.settings.plates.have); if (el.checked) h.add(+d.k); else h.delete(+d.k); D.settings.plates.have = [...h].sort((a, b) => b - a); save(); },
+  plateBarIn: v => { const n = num(v); if (n != null && n >= 0 && n < 100) { D.settings.plates.bar = n; save(); } },
+  review: (v, d, el) => { D.settings.review = el.checked; save(); },
   sportShow: (v, d, el) => { const h = new Set(D.settings.sportHide || []); if (el.checked) h.delete(d.k); else h.add(d.k); D.settings.sportHide = [...h]; save(); renderSport(); },
   lfCalAlarm: (v, d, el) => { D.life.calAlarm = el.checked; save(); renderLife(); },
   lfPlanOn: (v, d, el) => { D.life.plan.on = el.checked; save(); renderLife(); },
@@ -1815,6 +2068,7 @@ Object.assign(C, {
 });
 function updHint() {
   const it = curItem(), s = selSet(it) || draftOf(it), el = $('.hinfo');
+  { const pl = $('#plSum'), b = plateBase(it); if (pl && b != null) pl.textContent = plateText(plateCalc(s.w, b)); }
   if (el && s.h) el.textContent = s.w > 0 ? `${fmtN(s.w)} kg Basisgewicht · ${fmtN(ecc(s.w, s.done ? s.p : D.settings.hyp))} kg beim Zurückführen` : '';
 }
 
@@ -1842,6 +2096,14 @@ document.addEventListener('keydown', ev => {
 document.addEventListener('focusout', ev => { if (ev.target.id === 'inW' || ev.target.id === 'inR') setTimeout(() => { if (!document.activeElement || !['inW', 'inR'].includes(document.activeElement.id)) drawWork(); }, 0); });
 document.addEventListener('submit', ev => { if (ev.target.id === 'lifeForm' || ev.target.id === 'planForm') { ev.preventDefault(); lifeSubmit(ev.target); } });
 document.addEventListener('submit', async ev => {
+  if (ev.target.id !== 'bkForm') return; ev.preventDefault();
+  const R = U.bkR, code = normCode(new FormData(ev.target).get('code'));
+  if (code.replace(/-/g, '').length !== 20) { R.err = 'Der Code hat 20 Zeichen (4 Blöcke à 5).'; R.code = code; drawSheet(); return; }
+  Object.assign(R, { code, busy: true, err: null, list: null }); drawSheet();
+  try { R.list = await backupList(code); } catch (e) { R.err = navigator.onLine ? 'Server nicht erreichbar (' + e.message + ')' : 'Kein Internet.'; }
+  R.busy = false; drawSheet();
+});
+document.addEventListener('submit', async ev => {
   ev.preventDefault();
   const f = ev.target, fd = Object.fromEntries(new FormData(f)), id = f.dataset.id;
   if (f.id === 'wForm') {
@@ -1859,7 +2121,7 @@ document.addEventListener('submit', async ev => {
     await save(); closeSheet(); drawWork(); return;
   }
   if (f.id === 'devForm') {
-    const v = { brand: fd.brand.trim(), name: fd.name.trim(), number: fd.number.trim(), note: fd.note.trim(), ex: fd.ex || '', hyp: !!fd.hyp };
+    const v = { brand: fd.brand.trim(), name: fd.name.trim(), number: fd.number.trim(), note: fd.note.trim(), ex: fd.ex || '', hyp: !!fd.hyp, plates: !!fd.plates, base: num(fd.base) || 0 };
     if (!v.name && !v.number) { toast('Bitte Name oder Nummer angeben'); return; }
     let did = id;
     if (id && BDEV[id]) D.devo[id] = v;
@@ -1901,7 +2163,9 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 window.addEventListener('pagehide', () => { if (D) save(); });
 window.addEventListener('online', () => pushSync(true));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && D) { inboxLoad().then(() => { if (U.mode === 'app' && U.appView === 'inbox') render(); }); lifeTick(); pushSync(); if (U.mode === 'life' && !U.sheet) renderLife(); } });
-if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.type === 'inbox') { inboxLoad().then(() => { if (U.mode === 'app' && U.appView === 'inbox') render(); }); return; } if (e.data && e.data.type === 'open' && D && !D.active) { U.mode = 'life'; const el = $('#chooser'); if (el) el.hidden = true; closeSheet(); render(); } });
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.type === 'inbox') { inboxLoad().then(() => { if (U.mode === 'app' && U.appView === 'inbox') render(); }); return; } if (e.data && e.data.type === 'open' && D && !D.active && /ansicht=rueckblick/.test(e.data.url || '')) { A.review(); return; }
+  if (e.data && e.data.type === 'open' && D && !D.active && /modus=sport/.test(e.data.url || '')) { hideChooser(); closeSheet(); U.mode = 'sport'; render(); loadSport(); return; }
+  if (e.data && e.data.type === 'open' && D && !D.active) { U.mode = 'life'; const el = $('#chooser'); if (el) el.hidden = true; closeSheet(); render(); } });
 
 function applyTheme() {
   const t = (D && D.settings.theme) || 'auto', root = document.documentElement;
@@ -1923,9 +2187,12 @@ async function boot() {
   try { U.photos = (await KV.get('photos')) || {}; } catch (e) { U.photos = {}; }
   try { U.push = (await KV.get('push')) || null; } catch (e) { U.push = null; }
   await inboxLoad();
+  try { U.bk = (await KV.get('backup')) || null; } catch (e) { U.bk = null; }
   render(); vv();
   if (D.active) { U.mode = 'gym'; openWork(); toast('Training wiederhergestellt · gestartet ' + fmtTime(D.active.start)); }
+  else if (new URLSearchParams(location.search).get('ansicht') === 'rueckblick') A.review();
   else showChooser();
+  setTimeout(() => backupRun(), 4000);
   if (navigator.storage && navigator.storage.persist) {
     try { const p = await navigator.storage.persisted() || await navigator.storage.persist(); U.persist = p; } catch (e) { }
   }
