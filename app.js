@@ -3,7 +3,7 @@
 'use strict';
 {
 const { GROUPS, EQUIP, EX, DEV, SAMPLE, PHOTO } = window.SB_DATA;
-const VERSION = '2.9.0';
+const VERSION = '3.0.0';
 const DAY = 864e5;
 
 /* ---------- Hilfsfunktionen ---------- */
@@ -39,6 +39,7 @@ const ICO = {
   prev: '<path d="M15 5l-7 7 7 7"/>', next: '<path d="m9 5 7 7-7 7"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
   sport: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5l4 2.9-1.5 4.7h-5L8 10.4z"/><path d="M12 3.5v4M16 10.4l4-1.3M14.5 15.1l2.4 3.4M9.5 15.1l-2.4 3.4M8 10.4 4 9.1"/>',
   cal: '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  home: '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
   rep: '<path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.7 5.6L4 15.5M4 20v-4.5h4.5"/>', life: '<rect x="4" y="4" width="16" height="16" rx="4.5"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
   cam: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', search: '<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/>'
@@ -317,13 +318,15 @@ function setTab(t) { U.tab = t; U.stack = []; render(); window.scrollTo(0, 0); }
 function render() {
   document.body.classList.toggle('sportmode', U.mode === 'sport');
   document.body.classList.toggle('lifemode', U.mode === 'life');
+  document.body.classList.toggle('appmode', U.mode === 'app');
   if (U.mode === 'sport') { renderSport(); return; }
   if (U.mode === 'life') { renderLife(); return; }
+  if (U.mode === 'app') { renderApp(); return; }
   const top = U.stack[U.stack.length - 1];
   const v = top ? VIEWS[top.view](top.params) : VIEWS[U.tab]();
   const head = top
     ? `<div class="top"><button class="iconbtn" data-a="back" aria-label="Zurück">${ico('back')}</button><div class="ttl">${esc(v.title)}</div>${v.right || '<span style="width:44px"></span>'}</div>`
-    : `<div class="top"><h1>${esc(v.title)}</h1>${v.right || ''}</div>`;
+    : `<div class="top">${homeBtn()}<h1>${esc(v.title)}</h1>${v.right || ''}</div>`;
   $('#app').innerHTML = head + v.html;
   $('#tabs').innerHTML = TABS.map(([k, l, i]) => `<button data-a="tab" data-t="${k}" ${U.tab === k ? 'aria-current="page"' : ''}>${ico(i)}<span>${l}</span></button>`).join('');
   drawCharts();
@@ -335,18 +338,26 @@ const SPORTS = { ucl: ['Champions League', 'CL'], rma: ['Real Madrid', 'RM'], f1
 const SRC_LABEL = { ...Object.fromEntries(Object.entries(SPORTS).map(([k, v]) => [k, v[0]])), manual: 'Eishockey-WM' };
 const ZH = { timeZone: 'Europe/Zurich' };
 const zhDay = t => new Date(t).toLocaleDateString('sv-SE', ZH); // JJJJ-MM-TT in Zürcher Zeit
-function showChooser() {
-  if (D && D.active) { U.mode = 'gym'; return; }
-  const q = new URLSearchParams(location.search).get('modus');
-  if (q === 'gym' || q === 'sport' || q === 'life') { U.mode = q; render(); if (q === 'sport') loadSport(); return; }
-  let el = $('#chooser');
-  if (!el) { el = document.createElement('div'); el.id = 'chooser'; document.body.appendChild(el); }
-  el.innerHTML = `<div class="choose" role="dialog" aria-modal="true" aria-label="Bereich wählen"><p class="ch-hi">Fittrack</p>
+const homeBtn = () => `<button class="iconbtn hb" data-a="home" aria-label="Startseite">${ico('home')}</button>`;
+function chooserHtml() {
+  const n = unread();
+  return `<div class="choose" role="dialog" aria-modal="true" aria-label="Bereich wählen"><div class="ch-top"><p class="ch-hi">Fittrack</p>
+    <button class="iconbtn ch-b" data-a="inbox" aria-label="Mitteilungen${n ? ', ' + n + ' ungelesen' : ''}">${ico('bell')}${n ? `<i class="ch-n" aria-hidden="true">${n > 99 ? '99+' : n}</i>` : ''}</button>
+    <button class="iconbtn ch-b" data-a="appSet" aria-label="Einstellungen">${ico('more')}</button></div>
     <button class="ch-tile gym" data-a="pickMode" data-v="gym">${ico('train', 'ico ch-i')}<b>Gym</b><span>Pläne, Training, Fortschritt</span></button>
     <button class="ch-tile sport" data-a="pickMode" data-v="sport">${ico('sport', 'ico ch-i')}<b>Sport</b><span>Kommende Spiele und Kalender</span></button>
     <button class="ch-tile life" data-a="pickMode" data-v="life">${ico('life', 'ico ch-i')}<b>Life</b><span>Aufgaben, Wochenplan, Erinnerungen</span></button></div>`;
+}
+function showChooser(force) {
+  if (D && D.active) { U.mode = 'gym'; return; }
+  const q = new URLSearchParams(location.search).get('modus');
+  if (!force && (q === 'gym' || q === 'sport' || q === 'life')) { U.mode = q; render(); if (q === 'sport') loadSport(); return; }
+  let el = $('#chooser');
+  if (!el) { el = document.createElement('div'); el.id = 'chooser'; document.body.appendChild(el); }
+  el.innerHTML = chooserHtml();
   el.hidden = false;
 }
+const hideChooser = () => { const el = $('#chooser'); if (el) el.hidden = true; };
 async function loadSport(force) {
   if (!U.sport) { try { U.sport = await KV.get('sport'); } catch (e) { } }
   if (U.sportLoading) return;
@@ -362,11 +373,14 @@ async function loadSport(force) {
   if (U.mode === 'sport') renderSport();
 }
 function calUrl() { const base = location.href.replace(/[#?].*$/, '').replace(/[^/]*$/, ''); return base.replace(/^https?:/, 'webcal:') + 'sport/fittrack-sport.ics'; }
+const sportHidden = e => { const h = D.settings.sportHide || []; return h.length > 0 && [e.src, ...(e.also || [])].filter(k => SPORTS[k]).every(k => h.includes(k)); };
 function renderSport() {
-  const f = U.sportF || 'all', data = U.sport;
+  const hide = D.settings.sportHide || [];
+  if (U.sportF && hide.includes(U.sportF)) U.sportF = 'all';
+  const f = U.sportF || 'all', data = U.sport, view = U.sportView || 'games';
   const all = data && Array.isArray(data.events) ? data.events : [];
   const nowT = Date.now();
-  const ev = all.filter(e => (f === 'all' || e.src === f || (e.also || []).includes(f)) && (e.allDay ? e.start >= zhDay(nowT) : Date.parse(e.end || e.start) > nowT - 2 * 3600e3));
+  const ev = all.filter(e => !sportHidden(e) && (f === 'all' || e.src === f || (e.also || []).includes(f)) && (e.allDay ? e.start >= zhDay(nowT) : Date.parse(e.end || e.start) > nowT - 2 * 3600e3));
   const today = zhDay(nowT), tomorrow = zhDay(nowT + DAY);
   let list = '', cur = '';
   for (const e of ev.slice(0, 300)) {
@@ -385,18 +399,27 @@ function renderSport() {
   if (cur) list += '</ol>';
   const bad = data && data.sources ? Object.entries(data.sources).filter(([, v]) => !v.ok).map(([k]) => SRC_LABEL[k] || k) : [];
   const subscribed = D.settings.sportSub;
-  const h = `<div class="top"><h1>Sport</h1>${modeSw('sport')}</div>
-  <section class="cal-card${subscribed ? ' done' : ''}">
+  const calCard = `  <section class="cal-card${subscribed ? ' done' : ''}">
     ${subscribed ? `<div class="row"><span class="cal-ok">${ico('cal')}</span><div class="grow"><b>Kalender «Fittrack Sport» abonniert</b><div class="sm">Neue und verschobene Spiele kommen automatisch, mit Hinweis 1 Tag vorher.</div></div></div>
       <details class="cal-help"><summary>Anleitung und Link</summary>${calHelp()}</details>`
     : `<b class="cal-h">Alle Spiele im Apple-Kalender</b><p class="sm" style="margin:4px 0 12px">Einmal abonnieren. Danach trägt dein iPhone neue und verschobene Spiele selbst ein, jeweils mit Hinweis 1 Tag vorher.</p>
       <a class="btn pri blk lg" href="${esc(calUrl())}" data-a="subCal">${ico('cal')} Im Kalender abonnieren</a>${calHelp()}`}
-  </section>
-  <div class="chips" style="margin-top:14px" role="group" aria-label="Filter">${[['all', 'Alle'], ...Object.entries(SPORTS).map(([k, v]) => [k, v[0]])].map(([k, l]) => `<button class="chip" data-a="sportF" data-v="${k}" aria-pressed="${f === k}">${l}</button>`).join('')}</div>
+  </section>`;
+  const tabs = `<div class="segc lf-tabs" role="tablist" aria-label="Ansicht">${[['games', 'Spiele'], ['settings', 'Einstellungen']].map(([k, l]) => `<button role="tab" data-a="sportView" data-v="${k}" aria-selected="${view === k}">${l}</button>`).join('')}</div>`;
+  const stand = data ? `<p class="xs mut" style="text-align:center;margin-top:18px">Stand ${esc(new Date(data.updated).toLocaleString('de-CH', { ...ZH, day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }))} · Quellen: ESPN, SC Bern, Swiss Ice Hockey</p>` : '';
+  if (view === 'settings') {
+    $('#app').innerHTML = `<div class="top">${homeBtn()}<h1>Sport</h1>${modeSw('sport')}</div>${tabs}<div class="sec">${calCard}</div>
+    <section class="sset"><h2>Angezeigte Wettbewerbe</h2><div class="card stack sp-show">${Object.entries(SPORTS).map(([k, v]) => `<label class="lf-sw"><input type="checkbox" role="switch" data-c="sportShow" data-k="${k}" ${hide.includes(k) ? '' : 'checked'}><span class="grow"><b><i class="sp-tag ${k}">${v[1]}</i> ${esc(v[0])}</b></span></label>`).join('')}
+    <p class="note" style="margin:0">Gilt für die Liste in Fittrack. Das Kalender-Abo enthält immer alle Spiele.</p></div></section>${stand}`;
+    $('#tabs').innerHTML = ''; return;
+  }
+  const h = `<div class="top">${homeBtn()}<h1>Sport</h1>${modeSw('sport')}</div>${tabs}
+  ${subscribed ? '' : `<button class="lf-line" data-a="sportView" data-v="settings">${ico('cal')}<span class="grow">Alle Spiele im Apple-Kalender</span><span class="lnk">Abonnieren</span></button>`}
+  <div class="chips" style="margin-top:14px" role="group" aria-label="Filter">${[['all', 'Alle'], ...Object.entries(SPORTS).filter(([k]) => !hide.includes(k)).map(([k, v]) => [k, v[0]])].map(([k, l]) => `<button class="chip" data-a="sportF" data-v="${k}" aria-pressed="${f === k}">${l}</button>`).join('')}</div>
   ${U.sportErr ? `<p class="note" role="status">${esc(U.sportErr)}</p>` : ''}
   ${bad.length ? `<p class="note">Zuletzt nicht erreichbar: ${esc(bad.join(', '))}. Es werden die letzten bekannten Spiele gezeigt.</p>` : ''}
   ${!data ? `<div class="card empty sec">${U.sportLoading || !U.sportErr ? 'Spielplan wird geladen …' : 'Noch kein Spielplan geladen. Öffne die Seite mit Internet.'}</div>` : ev.length ? list : `<div class="card empty sec">Keine kommenden Spiele${f === 'all' ? '' : ' für ' + esc(SPORTS[f][0])}.</div>`}
-  ${data ? `<p class="xs mut" style="text-align:center;margin-top:18px">Stand ${esc(new Date(data.updated).toLocaleString('de-CH', { ...ZH, day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }))} · Quellen: ESPN, SC Bern, Swiss Ice Hockey</p>` : ''}`;
+  ${stand}`;
   $('#app').innerHTML = h;
   $('#tabs').innerHTML = '';
 }
@@ -570,7 +593,7 @@ async function pushSync(force) {
     }
   } catch (e) { P.err = navigator.onLine ? 'Abgleich mit dem Server fehlgeschlagen (' + (e.message || e) + '). Wird wiederholt.' : 'Offline. Der Abgleich wird nachgeholt.'; }
   await KV.set('push', P);
-  if (U.mode === 'life' && !U.sheet && U.lfView === 'settings') renderLife();
+  if (!U.sheet && (U.mode === 'app' || (U.mode === 'life' && U.lfView === 'settings'))) render();
 }
 const pushDiag = (step, extra = {}) => { try { fetch(PUSH_API + '/diag', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ step, v: VERSION, standalone: standalone(), push: 'PushManager' in window, sw: 'serviceWorker' in navigator, reg: !!U.swReg, perm: 'Notification' in window ? Notification.permission : 'none', ...extra }) }).catch(() => { }); } catch (e) { } };
 function pushOn() {
@@ -591,13 +614,13 @@ async function pushOnRest(subP) {
     U.push = { on: true, id, since: Date.now() };
     if (D.life.calAlarm !== false) { D.life.calAlarm = false; save(); }
     await pushSync(true);
-    if (U.push.err) { pushDiag('sync-error', { msg: U.push.err }); toast(U.push.err); renderLife(); return; }
-    pushDiag('ok'); renderLife(); pushTest();
+    if (U.push.err) { pushDiag('sync-error', { msg: U.push.err }); toast(U.push.err); render(); return; }
+    pushDiag('ok'); render(); pushTest();
   } catch (e) {
     const msg = (e && (e.name ? e.name + ': ' : '') + (e.message || '')) || String(e);
     pushDiag('error', { msg });
     U.push = { ...(U.push || {}), on: false, err: 'Einschalten fehlgeschlagen: ' + msg }; KV.set('push', U.push);
-    renderLife();
+    render();
     ask('Push konnte nicht eingeschaltet werden', esc(Notification.permission === 'denied' ? 'Mitteilungen sind nicht erlaubt. Einschalten unter iOS-Einstellungen → Mitteilungen → Fittrack.' : msg), 'OK', false, '');
   }
 }
@@ -605,11 +628,22 @@ async function pushOff() {
   const P = U.push; if (!P) return;
   try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (e) { }
   try { await fetch(PUSH_API + '/off', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: P.id }) }); } catch (e) { }
-  U.push = { on: false, id: P.id }; await KV.set('push', U.push); renderLife(); toast('Push ausgeschaltet');
+  U.push = { on: false, id: P.id }; await KV.set('push', U.push); render(); toast('Push ausgeschaltet');
 }
 async function pushTest() {
   try { const r = await fetch(PUSH_API + '/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: U.push.id }) }); toast(r.ok ? 'Test-Mitteilung gesendet' : 'Test fehlgeschlagen (' + r.status + ')'); }
   catch (e) { toast('Server nicht erreichbar'); }
+}
+
+/* Mitteilungen: Übersicht und Zähler am App-Symbol (nur ungelesene) */
+const unread = () => (U.inbox || []).filter(x => !x.read).length;
+async function inboxLoad() { try { U.inbox = (await KV.get('inbox')) || []; } catch (e) { U.inbox = U.inbox || []; } appBadge(); }
+async function inboxSave() { U.inbox = (U.inbox || []).slice(0, 100); await KV.set('inbox', U.inbox); appBadge(); }
+function inboxAdd(t, b, read) { U.inbox = [{ id: uid(), t, b, at: Date.now(), read: !!read }, ...(U.inbox || [])]; return inboxSave(); }
+function appBadge() {
+  const n = unread();
+  if ('setAppBadge' in navigator) (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => { });
+  const el = $('#chooser'); if (el && !el.hidden) el.innerHTML = chooserHtml();
 }
 
 /* Mitteilungen (solange Fittrack offen ist) und App-Symbol */
@@ -624,6 +658,7 @@ async function lfNotify(title, body, tag) {
     } catch (e) { }
   }
   if (!shown || document.visibilityState === 'visible') toast(body, { title, ms: 7000 });
+  inboxAdd(title, body, document.visibilityState === 'visible');
 }
 function lifeTick() {
   if (!D || !D.life) return;
@@ -640,11 +675,7 @@ function lifeTick() {
   }
   lifeBadge();
 }
-function lifeBadge() {
-  if (!D || !D.life || !('setAppBadge' in navigator)) return;
-  const n = occs(isoDay(Date.now())).filter(o => !o.done).length;
-  (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => { });
-}
+function lifeBadge() { appBadge(); }
 setInterval(lifeTick, 20000);
 
 /* Ansicht */
@@ -653,10 +684,10 @@ function renderLife() {
   const today = isoDay(Date.now());
   if (!U.lfWeek) U.lfWeek = monOf(today);
   const view = U.lfView || 'week', b0 = $('#lfBoard'), keep = b0 && U.lfShown === U.lfWeek ? b0.scrollLeft : null;
-  let h = `<div class="top"><h1>Life</h1>${modeSw('life')}</div>
+  let h = `<div class="top">${homeBtn()}<h1>Life</h1>${modeSw('life')}</div>
   <div class="segc lf-tabs" role="tablist" aria-label="Ansicht">${[['week', 'Woche'], ['tasks', 'Aufgaben'], ['settings', 'Einstellungen']].map(([k, l]) => `<button role="tab" data-a="lfView" data-v="${k}" aria-selected="${view === k}">${l}</button>`).join('')}</div>`;
   h += view === 'week' ? lifeWeek(today) : view === 'settings' ? lifeSettings(today) : lifeTasks(today);
-  h += `<button class="lf-fab" data-a="lfNew" aria-label="Neue Aufgabe">${ico('plus')}</button>`;
+  if (view !== 'settings') h += `<button class="lf-fab" data-a="lfNew" aria-label="Neue Aufgabe">${ico('plus')}</button>`;
   $('#app').innerHTML = h; $('#tabs').innerHTML = '';
   const b = $('#lfBoard');
   if (b) {
@@ -688,17 +719,20 @@ function lifeWeek(today) {
   const L = D.life, mon = U.lfWeek, days = [...Array(7)].map((_, i) => addDays(mon, i)), cur = monOf(today) === mon, next = addDays(monOf(today), 7);
   const per = days.map(d => occs(d)), all = per.flat(), done = all.filter(o => o.done).length;
   const late = cur ? overdue(today) : [];
-  const pct = all.length ? done / all.length : 0, R = 27, C = 2 * Math.PI * R;
+  // Ring: in der aktuellen Woche der heutige Tag (inkl. Überfälligem), sonst die ganze Woche
+  const ringList = cur ? [...late, ...per[days.indexOf(today)]] : all, rDone = ringList.filter(o => o.done).length, rTot = ringList.length;
+  const pct = rTot ? rDone / rTot : 0, R = 27, C = 2 * Math.PI * R;
+  const ringLbl = `${cur ? 'Heute' : 'Diese Woche'} ${rDone} von ${rTot} erledigt`;
   let sub;
   if (cur) {
-    const open = per[days.indexOf(today)].filter(o => !o.done).length + late.length;
+    const open = rTot - rDone;
     const nx = [today, addDays(today, 1)].flatMap(d => occs(d)).filter(o => o.t.time && !o.done && occStart(o) > Date.now())[0];
-    sub = `<b>${open ? `Heute ${open} offen` : 'Heute alles erledigt'}</b><span>${nx ? `Als Nächstes: ${nx.day === today ? '' : 'morgen '}${esc(nx.t.time)} ${esc(nx.t.title)}` : 'Keine weiteren Termine heute'}</span>`;
+    sub = `<b>${!rTot ? 'Heute nichts geplant' : open ? `Heute ${open} offen` : 'Heute alles erledigt'}</b><span class="lf-wkc">Woche: ${done} von ${all.length} erledigt</span><span>${nx ? `Als Nächstes: ${nx.day === today ? '' : 'morgen '}${esc(nx.t.time)} ${esc(nx.t.title)}` : 'Keine weiteren Termine heute'}</span>`;
   } else sub = `<b>${all.length} ${all.length === 1 ? 'Aufgabe' : 'Aufgaben'}</b><span>${done} erledigt</span>`;
   let h = `<div class="lf-wk"><button class="iconbtn" data-a="lfWeek" data-n="-1" aria-label="Vorherige Woche">${ico('prev')}</button>
     <div class="grow"><b>KW ${kwOf(mon)}${cur ? ' · diese Woche' : mon === next ? ' · nächste Woche' : ''}</b><span>${esc(wkRange(mon))}</span></div>
     ${cur ? '' : `<button class="btn ghost" data-a="lfWeek" data-n="0">Heute</button>`}<button class="iconbtn" data-a="lfWeek" data-n="1" aria-label="Nächste Woche">${ico('next')}</button></div>
-  <section class="lf-hero"><div class="lf-ring" role="img" aria-label="${done} von ${all.length} erledigt"><svg viewBox="0 0 64 64"><circle class="bg" cx="32" cy="32" r="${R}"/><circle class="fg" cx="32" cy="32" r="${R}" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - pct)).toFixed(1)}"/></svg><b>${done}<small>/${all.length}</small></b></div><div class="lf-sum">${sub}</div></section>`;
+  <section class="lf-hero"><div class="lf-ring" role="img" aria-label="${ringLbl}"><svg viewBox="0 0 64 64"><circle class="bg" cx="32" cy="32" r="${R}"/><circle class="fg" cx="32" cy="32" r="${R}" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - pct)).toFixed(1)}"/></svg><b>${rTot && rDone === rTot ? ico('check') : `${rDone}<small>/${rTot}</small>`}</b><i class="lf-rl">${cur ? 'Heute' : 'Woche'}</i></div><div class="lf-sum">${sub}</div></section>`;
   if (cur || mon === next) {
     const g = gymTasks(next), near = [5, 6, 0].includes(wdOf(today)) || wdOf(today) === L.plan.day;
     if (!g.length && (near || mon === next)) h += `<div class="lf-banner"><span class="ic">${ico('train')}</span><div class="grow"><b>Nächste Woche planen</b><div class="sm">Leg deine Gym-Zeiten für KW ${kwOf(next)} fest.</div></div><button class="btn pri" data-a="lfPlan" data-w="${next}">Planen</button></div>`;
@@ -753,7 +787,7 @@ function lifeSettings(today) {
   let h = `<section class="card sec lf-box"><div class="row"><span class="lf-ic">${ico('train')}</span><div class="grow"><b>Wochenplanung</b><div class="sm mut">Erinnert dich, die Gym-Zeiten für die nächste Woche festzulegen.</div></div></div>
     <label class="lf-sw"><input type="checkbox" role="switch" data-c="lfPlanOn" ${P.on ? 'checked' : ''}><span class="grow"><b>Erinnerung</b><small>${P.on ? `Jeden ${WLONG[P.day]} um ${esc(P.time)} Uhr` : 'Aus'}</small></span></label>
     ${P.on ? `<div class="lf-two"><label class="field"><span>Tag</span><select class="inp" data-c="lfPlanDay">${WORDER.map(d => `<option value="${d}" ${d === P.day ? 'selected' : ''}>${WLONG[d]}</option>`).join('')}</select></label><label class="field"><span>Uhrzeit</span><input class="inp" type="time" data-c="lfPlanTime" value="${esc(P.time)}"></label></div>` : ''}</section>
-  ${pushCard()}
+  <button class="lf-line" data-a="appSet" style="margin-top:14px">${ico('bell')}<span class="grow">Push-Mitteilungen: ${U.push && U.push.on ? 'aktiv' : 'aus'}</span><span class="lnk">App-Einstellungen</span></button>
   <section class="card sec lf-box"><div class="row"><span class="lf-ic teal">${ico('cal')}</span><div class="grow"><b>Apple-Kalender</b><div class="sm mut">Aufgaben mit fixer Uhrzeit als Termine in den Kalender übernehmen.</div></div></div>
     <label class="lf-sw"><input type="checkbox" role="switch" data-c="lfCalAlarm" ${L.calAlarm !== false ? 'checked' : ''}><span class="grow"><b>Hinweise im Kalender</b><small>${L.calAlarm !== false ? 'Termine kommen mit Erinnerungen' : 'Nur die Termine, Erinnerungen kommen per Push'}</small></span></label>
     <p class="lf-stat">${pend.n ? `<b>${pend.n}</b> ${pend.n === 1 ? 'Termin ist' : 'Termine sind'} neu oder geändert` : `${ico('check')} Alles im Kalender`}</p>
@@ -1190,12 +1224,9 @@ VIEWS.dashboard = () => {
 
 /* ---------- Mehr / Einstellungen ---------- */
 VIEWS.mehr = () => {
-  const s = D.settings, th = s.theme || 'auto';
-  const le = D.lastExport ? fmtDay(D.lastExport) : 'noch nie';
+  const s = D.settings;
   return { title: 'Einstellungen', html: `
-  <section class="sset"><h2>Erscheinungsbild</h2><div class="card">
-    <div class="segc" role="radiogroup" aria-label="Erscheinungsbild">${[['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']].map(([k, l]) => `<button role="radio" data-a="theme" data-v="${k}" aria-checked="${th === k}">${l}</button>`).join('')}</div>
-    <p class="note" style="margin:8px 0 0">«Automatisch» folgt der Einstellung deines iPhones.</p></div></section>
+  <button class="lf-line" data-a="appSet" style="margin-top:4px">${ico('more')}<span class="grow">Erscheinungsbild, Daten, Mitteilungen</span><span class="lnk">App-Einstellungen</span></button>
   <section class="sset"><h2>Training</h2><div class="card stack">
     <div class="row"><div class="grow"><b>Wochenziel</b><div class="sm mut">Trainings pro Woche</div></div><div class="mini sm-mini" style="width:136px"><button data-a="goalAdj" data-n="-1" aria-label="Wochenziel senken" ${(s.weekGoal || 3) <= 1 ? 'disabled' : ''}>−</button><b>${s.weekGoal || 3}</b><button data-a="goalAdj" data-n="1" aria-label="Wochenziel erhöhen" ${(s.weekGoal || 3) >= 7 ? 'disabled' : ''}>+</button></div></div>
     <hr><label class="tog acc"><input type="checkbox" data-c="sound" ${s.sound ? 'checked' : ''}> Signalton am Ende der Pause</label>
@@ -1204,25 +1235,61 @@ VIEWS.mehr = () => {
     <p class="note" style="margin:0">Beispiel: 50 kg Basisgewicht · ${fmtN(ecc(50, s.hyp))} kg beim Zurückführen. Die App dokumentiert die Einstellung, sie steuert das Gerät nicht. Welche Geräte den Modus haben, legst du unter Übungen → Geräte fest.</p>
     <hr><b>Gewichtsschritte für − / +</b><div class="kpis" style="margin-top:0">${Object.entries(EQUIP).map(([k, l]) => `<label class="field"><span>${l}</span><input class="inp" inputmode="decimal" data-c="step" data-k="${k}" value="${s.step[k]}"></label>`).join('')}</div>
   </div></section>
-  <section class="sset"><h2>Daten</h2><div class="card stack">
-    <p style="margin:0">Alle Daten liegen nur auf diesem iPhone. Wenn du die App vom Home-Bildschirm löschst, gehen sie verloren. Sichere deshalb regelmässig, z. B. in «Dateien» oder iCloud Drive.</p>
-    <p class="sm mut" style="margin:0">Letzte Sicherung: ${le} · ${D.sessions.length} Trainings · ${D.weights.length} Gewichtseinträge</p>
-    <button class="btn pri blk lg" data-a="export">Daten exportieren</button>
-    <label class="btn blk lg">Sicherung wiederherstellen<input type="file" accept="application/json,.json" hidden data-c="import"></label>
-    <button class="btn blk" data-a="update">Nach Updates suchen</button>
-    <p class="xs mut" id="persist" style="margin:0"></p>
-  </div></section>
   <section class="sset"><h2>Info</h2><div class="list">
     <details class="li-d"><summary>So rechnet die App</summary><div class="sm stack">
       <p style="margin:0"><b>e1RM (geschätzte Maximalkraft)</b> nach Epley: Gewicht × (1 + Wiederholungen / 30). Nur für Sätze mit Gewicht über 0 kg und 1–12 Wiederholungen; bei 1 Wiederholung gilt das Gewicht selbst.</p>
       <p style="margin:0"><b>Kraftentwicklung</b>: bester gültiger Satz der ersten und der letzten vergleichbaren Einheit im Zeitraum. Verglichen wird nur innerhalb derselben Übung am selben Gerät, und Hypertrophie-Sätze nur mit solchen mit gleichem Zuschlag. Bei Hypertrophie zählt das Basisgewicht. Weniger als zwei Einheiten: «Noch zu wenig Daten».</p>
       <p style="margin:0"><b>Ø Kraftzuwachs</b>: Mittelwert der Veränderung der einzelnen Übungen (jede zählt gleich). «Pro Woche» und «pro Monat» rechnen die Veränderung jeder Übung auf 7 bzw. 30,4 Tage um und berücksichtigen nur Übungen mit mindestens 14 Tagen zwischen erster und letzter Einheit.</p>
       <p style="margin:0"><b>Kurzhanteln</b>: Gewicht pro Hantel. <b>Volumen</b>: Basisgewicht × Wiederholungen aller Sätze.</p></div></details>
-    <details class="li-d"><summary>Auf dem iPhone installieren</summary><p class="sm" style="margin:0">In Safari öffnen → Teilen-Symbol → «Zum Home-Bildschirm» → «Hinzufügen». Danach startet Fittrack im Vollbild und funktioniert ohne Internet.</p></details>
     <details class="li-d"><summary>Bildnachweis</summary><p class="sm" style="margin:0">Übungsfotos: <a href="https://github.com/yuhonas/free-exercise-db" style="color:var(--acc)">Free Exercise DB</a>, gemeinfrei (Unlicense). Die Fotos zeigen die Bewegung allgemein, nicht die Geräte deines Gyms. Eigene Fotos kannst du pro Übung oder Gerät hinzufügen. Zahlen-Schrift: Barlow Condensed (SIL Open Font License 1.1).</p></details>
-  </div><p class="xs mut" style="text-align:center;margin-top:10px">Fittrack ${VERSION}</p></section>
-  <section class="sset"><button class="btn blk ghost dng" data-a="wipe">Alle Daten löschen</button></section>` };
+  </div></section>` };
 };
+
+
+/* ---------- App-Seiten: Einstellungen (bereichsübergreifend) und Mitteilungen ---------- */
+function renderApp() {
+  const v = U.appView || 'settings', n = unread();
+  const back = `<button class="iconbtn" data-a="home" aria-label="Zurück zur Startseite">${ico('back')}</button>`;
+  let h;
+  if (v === 'inbox') {
+    const list = U.inbox || [], today = isoDay(Date.now()), yest = addDays(today, -1);
+    h = `<div class="top">${back}<div class="ttl">Mitteilungen</div>${n ? `<button class="btn ghost" data-a="inboxAll">Alle gelesen</button>` : '<span style="width:44px"></span>'}</div>`;
+    if (!list.length) h += `<div class="card empty sec ib-empty">${ico('bell')}<p>Noch keine Mitteilungen. Erinnerungen aus Life erscheinen hier, sobald sie eintreffen.</p></div>`;
+    else {
+      let cur = '';
+      h += `<p class="sm mut" style="margin:4px 2px 0">${n ? `${n} ungelesen · ` : 'Alles gelesen · '}${list.length} ${list.length === 1 ? 'Mitteilung' : 'Mitteilungen'}</p>`;
+      for (const x of list) {
+        const d = isoDay(x.at);
+        if (d !== cur) { if (cur) h += '</ul>'; h += `<h3 class="sp-day">${d === today ? 'Heute' : d === yest ? 'Gestern' : esc(dLong(d))}</h3><ul class="lf-list ib-list">`; cur = d; }
+        h += `<li><button class="ib-it${x.read ? '' : ' new'}" data-a="inboxOpen" data-id="${esc(x.id)}" aria-label="${esc(x.t)}${x.read ? '' : ', ungelesen'}"><i class="ib-dot" aria-hidden="true"></i><span class="grow"><b>${esc(x.t)}</b><span>${esc(x.b)}</span></span><time>${fmtTime(x.at)}</time></button></li>`;
+      }
+      h += `</ul><button class="btn blk ghost dng sec" data-a="inboxClear">Liste leeren</button>`;
+    }
+  } else {
+    const th = D.settings.theme || 'auto', le = D.lastExport ? fmtDay(D.lastExport) : 'noch nie';
+    h = `<div class="top">${back}<div class="ttl">Einstellungen</div><span style="width:44px"></span></div>
+  <p class="sm mut" style="margin:0 2px">Gilt für die ganze App. Was nur Gym, Sport oder Life betrifft, findest du unter «Einstellungen» im jeweiligen Bereich.</p>
+  <section class="sset"><h2>Erscheinungsbild</h2><div class="card">
+    <div class="segc" role="radiogroup" aria-label="Erscheinungsbild">${[['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']].map(([k, l]) => `<button role="radio" data-a="theme" data-v="${k}" aria-checked="${th === k}">${l}</button>`).join('')}</div>
+    <p class="note" style="margin:8px 0 0">«Automatisch» folgt der Einstellung deines iPhones.</p></div></section>
+  <section class="sset"><h2>Mitteilungen</h2>${pushCard()}
+    <button class="lf-line" data-a="inbox">${ico('bell')}<span class="grow">Alle Mitteilungen</span><span class="lnk">${n ? n + ' ungelesen' : 'Ansehen'}</span></button></section>
+  <section class="sset"><h2>Daten und Sicherung</h2><div class="card stack">
+    <p style="margin:0">Alle Daten liegen nur auf diesem iPhone. Wenn du die App vom Home-Bildschirm löschst, gehen sie verloren. Sichere deshalb regelmässig, z. B. in «Dateien» oder iCloud Drive.</p>
+    <p class="sm mut" style="margin:0">Letzte Sicherung: ${le} · ${D.sessions.length} Trainings · ${D.weights.length} Gewichtseinträge · ${D.life.tasks.length} Aufgaben</p>
+    <button class="btn pri blk lg" data-a="export">Daten exportieren</button>
+    <label class="btn blk lg">Sicherung wiederherstellen<input type="file" accept="application/json,.json" hidden data-c="import"></label>
+    <button class="btn blk" data-a="update">Nach Updates suchen</button>
+    <p class="xs mut" id="persist" style="margin:0"></p>
+  </div></section>
+  <section class="sset"><h2>Bereiche</h2><ul class="lf-list">${[['gym', 'Gym', 'Wochenziel, Pausen, Hypertrophie, Gewichtsschritte', '#b3401f'], ['sport', 'Sport', 'Kalender-Abo, angezeigte Wettbewerbe', '#0a7578'], ['life', 'Life', 'Wochenplanung, Apple-Kalender', '#3d4f8a']].map(([k, l, d, c]) => `<li><button class="lf-row" data-a="goSet" data-v="${k}" style="--c:${c}"><span class="lf-dot"></span><span class="grow"><b>${l}</b><span class="sm mut">${d}</span></span>${ico('chev', 'ico mut')}</button></li>`).join('')}</ul></section>
+  <section class="sset"><h2>Info</h2><div class="list">
+    <details class="li-d"><summary>Auf dem iPhone installieren</summary><p class="sm" style="margin:0">In Safari öffnen → Teilen-Symbol → «Zum Home-Bildschirm» → «Hinzufügen». Danach startet Fittrack im Vollbild und funktioniert ohne Internet.</p></details>
+  </div><p class="xs mut" style="text-align:center;margin-top:10px">Fittrack ${VERSION}</p></section>
+  <section class="sset"><button class="btn blk ghost dng" data-a="wipe">Alle Daten löschen</button></section>`;
+  }
+  $('#app').innerHTML = h; $('#tabs').innerHTML = '';
+}
 
 /* ---------- Laufendes Training ---------- */
 const COMPOUND = new Set(['chestpress', 'bench', 'incline', 'ohp', 'ohpStand', 'pulldown', 'pulldownClose', 'pulldownOne', 'pullup', 'row', 'rowBent', 'rowOne', 'legpress', 'squat', 'goblet', 'deadlift', 'rdl', 'hipthrust', 'dip', 'pushup', 'lunge']);
@@ -1654,7 +1721,7 @@ const A = {
   exPrev: () => { if (D.active.idx > 0) { D.active.idx--; save(); drawWork(); } },
   exNext: () => { if (D.active.idx < D.active.items.length - 1) { D.active.idx++; save(); drawWork(); } },
   noop: () => { },
-  pickMode: d => { U.mode = d.v; const el = $('#chooser'); if (el) el.hidden = true; U.stack = []; if (d.v === 'gym') U.tab = 'training'; render(); window.scrollTo(0, 0); if (d.v === 'sport') loadSport(); },
+  pickMode: d => { U.mode = d.v; if (d.v === 'sport') U.sportView = 'games'; if (d.v === 'life' && U.lfView === 'settings') U.lfView = 'week'; const el = $('#chooser'); if (el) el.hidden = true; U.stack = []; if (d.v === 'gym') U.tab = 'training'; render(); window.scrollTo(0, 0); if (d.v === 'sport') loadSport(); },
   toSport: () => { closeSheet(); U.mode = 'sport'; render(); window.scrollTo(0, 0); loadSport(); },
   toGym: () => { closeSheet(); U.mode = 'gym'; U.stack = []; U.tab = 'training'; render(); window.scrollTo(0, 0); },
   sportF: d => { U.sportF = d.v; renderSport(); },
@@ -1687,6 +1754,14 @@ const A = {
   setDel: async () => { const it = curItem(), s = selSet(it); if (!s) return; if (s.done && !await ask('Satz löschen?', fmtSet(s), 'Löschen', true)) return; it.sets = it.sets.filter(x => x.id !== s.id); it.sel = null; save(); drawWork(); }
 };
 Object.assign(A, {
+  home: () => { closeSheet(); U.stack = []; showChooser(true); window.scrollTo(0, 0); },
+  inbox: () => { hideChooser(); closeSheet(); U.mode = 'app'; U.appView = 'inbox'; render(); window.scrollTo(0, 0); },
+  appSet: () => { hideChooser(); closeSheet(); U.mode = 'app'; U.appView = 'settings'; render(); window.scrollTo(0, 0); },
+  inboxOpen: d => { const x = (U.inbox || []).find(y => y.id === d.id); if (x) { x.read = !x.read; inboxSave(); render(); } },
+  inboxAll: () => { for (const x of U.inbox || []) x.read = true; inboxSave(); render(); toast('Alle Mitteilungen gelesen'); },
+  inboxClear: async () => { if (!await ask('Liste leeren?', 'Alle Mitteilungen werden aus der Übersicht entfernt.', 'Leeren', true)) return; U.inbox = []; await inboxSave(); render(); },
+  goSet: d => { hideChooser(); U.stack = []; if (d.v === 'gym') { U.mode = 'gym'; U.tab = 'mehr'; } else if (d.v === 'sport') { U.mode = 'sport'; U.sportView = 'settings'; loadSport(); } else { U.mode = 'life'; U.lfView = 'settings'; } render(); window.scrollTo(0, 0); },
+  sportView: d => { U.sportView = d.v; renderSport(); window.scrollTo(0, 0); },
   toLife: () => { closeSheet(); U.mode = 'life'; const el = $('#chooser'); if (el) el.hidden = true; render(); window.scrollTo(0, 0); },
   lfView: d => { U.lfView = d.v; renderLife(); window.scrollTo(0, 0); },
   lfWeek: d => { const today = isoDay(Date.now()); if (+d.n === 0) { U.lfWeek = monOf(today); U.lfDay = today; } else { U.lfWeek = addDays(U.lfWeek, 7 * +d.n); U.lfDay = null; } renderLife(); },
@@ -1732,6 +1807,7 @@ const C = {
   import: (v, d, el) => { const f = el.files && el.files[0]; if (f) importData(f); el.value = ''; }
 };
 Object.assign(C, {
+  sportShow: (v, d, el) => { const h = new Set(D.settings.sportHide || []); if (el.checked) h.delete(d.k); else h.add(d.k); D.settings.sportHide = [...h]; save(); renderSport(); },
   lfCalAlarm: (v, d, el) => { D.life.calAlarm = el.checked; save(); renderLife(); },
   lfPlanOn: (v, d, el) => { D.life.plan.on = el.checked; save(); renderLife(); },
   lfPlanDay: v => { D.life.plan.day = +v; save(); renderLife(); },
@@ -1824,8 +1900,8 @@ document.addEventListener('visibilitychange', () => {
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && D) save(); else if (D && D.active) { for (const el of document.querySelectorAll('[data-tm]')) el.textContent = fmtClock(Date.now() - D.active.start); } });
 window.addEventListener('pagehide', () => { if (D) save(); });
 window.addEventListener('online', () => pushSync(true));
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && D) { lifeTick(); pushSync(); if (U.mode === 'life' && !U.sheet) renderLife(); } });
-if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.type === 'open' && D && !D.active) { U.mode = 'life'; const el = $('#chooser'); if (el) el.hidden = true; closeSheet(); render(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && D) { inboxLoad().then(() => { if (U.mode === 'app' && U.appView === 'inbox') render(); }); lifeTick(); pushSync(); if (U.mode === 'life' && !U.sheet) renderLife(); } });
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.type === 'inbox') { inboxLoad().then(() => { if (U.mode === 'app' && U.appView === 'inbox') render(); }); return; } if (e.data && e.data.type === 'open' && D && !D.active) { U.mode = 'life'; const el = $('#chooser'); if (el) el.hidden = true; closeSheet(); render(); } });
 
 function applyTheme() {
   const t = (D && D.settings.theme) || 'auto', root = document.documentElement;
@@ -1846,6 +1922,7 @@ async function boot() {
   if (!d) await save();
   try { U.photos = (await KV.get('photos')) || {}; } catch (e) { U.photos = {}; }
   try { U.push = (await KV.get('push')) || null; } catch (e) { U.push = null; }
+  await inboxLoad();
   render(); vv();
   if (D.active) { U.mode = 'gym'; openWork(); toast('Training wiederhergestellt · gestartet ' + fmtTime(D.active.start)); }
   else showChooser();
@@ -1856,7 +1933,7 @@ async function boot() {
     const hadCtrl = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadCtrl && !U.reloading) { U.reloading = true; save().then(() => location.reload()); } });
     navigator.serviceWorker.register('sw.js').then(r => { U.swReg = r; }).catch(() => { });
-    navigator.serviceWorker.ready.then(r => { U.swReg = r; if (U.mode === 'life' && U.lfView === 'settings' && !U.sheet) renderLife(); }).catch(() => { });
+    navigator.serviceWorker.ready.then(r => { U.swReg = r; if (U.mode === 'app' && !U.sheet) render(); }).catch(() => { });
     pushSync();
   }
 }

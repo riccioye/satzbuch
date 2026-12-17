@@ -699,3 +699,32 @@ input[type=time].inp{font-size:16px;padding:0 10px;-webkit-appearance:none;appea
 .segc.lf-tabs{grid-auto-columns:minmax(max-content,1fr)}
 .lf-tabs button{padding:0 8px;white-space:nowrap}
 @media (max-width:400px){.lf-tabs button{font-size:14px;padding:0 6px}}
+.lf-ring b{padding-bottom:9px}
+.lf-ring b .ico{width:28px;height:28px;stroke-width:2.8;color:var(--teal)}
+.lf-rl{position:absolute;left:0;right:0;bottom:15px;text-align:center;font-style:normal;font-size:9.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+.lf-sum .lf-wkc{color:var(--ink);font-weight:600;font-size:13.5px}
+
+/* Startseite: Mitteilungen und Einstellungen */
+.ch-top{display:flex;align-items:center;gap:4px;margin:-6px -6px 0 0}
+.ch-top .ch-hi{flex:1;margin:0}
+.ch-b{position:relative;color:var(--ink);background:var(--sf);width:44px;height:44px;border-radius:14px}
+.ch-b .ico{width:23px;height:23px}
+.ch-n{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#e5342b;color:#fff;font-style:normal;font-size:12px;font-weight:800;display:grid;place-items:center;box-shadow:0 0 0 2px var(--bg)}
+.top .hb{width:40px;height:40px;margin-left:-8px;color:var(--ink)}
+.top .hb .ico{width:22px;height:22px}
+body.appmode .tabs{display:none}
+body.appmode #app{padding-bottom:calc(var(--sb) + 32px)}
+@media (max-width:400px){.top h1{font-size:26px;white-space:nowrap}.msw button{padding:0 8px;font-size:13.5px}.top .hb{margin-right:-4px}}
+/* Mitteilungen */
+.ib-list .ib-it{display:flex;align-items:flex-start;gap:10px;width:100%;border:0;background:none;text-align:left;color:inherit;padding:12px 14px;min-height:60px}
+.ib-it .grow{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ib-it b{font-size:15.5px;font-weight:600}
+.ib-it .grow>span{font-size:14px;color:var(--mut)}
+.ib-it time{font-size:13px;color:var(--mut);flex:none;padding-top:2px}
+.ib-dot{width:9px;height:9px;border-radius:50%;flex:none;margin-top:7px;background:transparent}
+.ib-it.new .ib-dot{background:var(--acc)}
+.ib-it.new b{font-weight:750}
+.ib-empty .ico{width:34px;height:34px;color:var(--stroke)}
+.sp-show .lf-sw{background:var(--bg)}
+.sp-show .sp-tag{vertical-align:2px}
+@media (max-width:340px){.msw button{padding:0 6px;font-size:13px}.top h1{font-size:25px}}

@@ -26,6 +26,13 @@ Der Sport-Bereich zeigt kommende Spiele: Champions League (alle Spiele), Real Ma
 - `.github/workflows/sport.yml` führt das zweimal täglich aus und speichert Änderungen. Fällt eine Quelle aus, bleiben deren letzte Spiele erhalten.
 - Kalender abonnieren: `webcal://riccioye.github.io/satzbuch/sport/fittrack-sport.ics`. Beim Abonnieren auf dem iPhone «Hinweise entfernen» ausschalten, sonst erscheinen die Erinnerungen nicht.
 
+## Aufbau der App
+
+- **Startseite:** Gym, Sport, Life. Oben rechts die Glocke (Mitteilungen, Zahl = ungelesen) und das Zahnrad (App-Einstellungen). Aus jedem Bereich führt das Symbol oben links zurück zur Startseite.
+- **App-Einstellungen:** Erscheinungsbild, Push-Mitteilungen, Daten und Sicherung, Updates, Info, Alle Daten löschen.
+- **Bereichs-Einstellungen:** Gym (Wochenziel, Pausen-Signalton, Hypertrophie, Gewichtsschritte), Sport (Kalender-Abo, angezeigte Wettbewerbe), Life (Wochenplanung, Apple-Kalender).
+- **Mitteilungen:** alle eingetroffenen Push-Mitteilungen (der Service Worker legt sie in IndexedDB unter `inbox` ab). Antippen schaltet gelesen/ungelesen, «Alle gelesen» setzt den Zähler am App-Symbol zurück.
+
 ## Life
 
 Aufgaben und Wochenplanung, gespeichert lokal wie die Trainingsdaten (`D.life`, in der Sicherung enthalten).
@@ -34,8 +41,8 @@ Aufgaben und Wochenplanung, gespeichert lokal wie die Trainingsdaten (`D.life`, 
 - **Aufgaben:** einmalig (Datum) oder wiederkehrend (Wochentage, jede bis alle 4 Wochen), optional mit fixer Uhrzeit, Dauer und mehreren Erinnerungen.
 - **Wochenplanung:** Gym-Zeiten für die nächste Woche festlegen; Erinnerung an einem wählbaren Tag (Standard: Sonntag 18:00).
 - **Kalender:** Nur Aufgaben mit Uhrzeit. «Übernehmen» erzeugt eine `.ics`-Datei (Zeitzone Europe/Zurich, RRULE für Wiederholungen, VALARM pro Erinnerung), die das iPhone mit «Alle hinzufügen» importiert. Die Erinnerungen kommen dann als normale Kalender-Mitteilungen, auch wenn Fittrack geschlossen ist.
-- **Push-Mitteilungen:** In «Aufgaben» → «Push einschalten» (nur in der installierten App, ab iOS 16.4). Fittrack schickt dann die Erinnerungen der nächsten 60 Tage und die Wochenplanung an den Push-Server; bei jeder Änderung und beim Öffnen wird abgeglichen. Erledigte Aufgaben lösen nichts aus. Mit Push enthält die Kalenderdatei standardmässig keine Hinweise, damit nichts doppelt kommt.
-- Ohne Push meldet sich Fittrack nur, solange die App geöffnet ist. Das App-Symbol zeigt die offenen Aufgaben von heute.
+- **Push-Mitteilungen:** In den App-Einstellungen → «Push einschalten» (nur in der installierten App, ab iOS 16.4). Fittrack schickt dann die Erinnerungen der nächsten 60 Tage und die Wochenplanung an den Push-Server; bei jeder Änderung und beim Öffnen wird abgeglichen. Erledigte Aufgaben lösen nichts aus. Mit Push enthält die Kalenderdatei standardmässig keine Hinweise, damit nichts doppelt kommt.
+- Ohne Push meldet sich Fittrack nur, solange die App geöffnet ist. Der Zähler am App-Symbol zeigt ungelesene Mitteilungen.
 - Wird im Gym ein Training abgeschlossen, hakt Fittrack das geplante Training von heute ab.
 
 ## Push-Server (`push/`)
