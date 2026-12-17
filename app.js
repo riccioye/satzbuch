@@ -3,7 +3,7 @@
 'use strict';
 {
 const { GROUPS, EQUIP, EX, DEV, SAMPLE, PHOTO } = window.SB_DATA;
-const VERSION = '2.8.1';
+const VERSION = '2.8.2';
 const DAY = 864e5;
 
 /* ---------- Hilfsfunktionen ---------- */
@@ -572,7 +572,9 @@ async function pushSync(force) {
   await KV.set('push', P);
   if (U.mode === 'life' && !U.sheet && U.lfView === 'tasks') renderLife();
 }
+const pushDiag = (step, extra = {}) => { try { fetch(PUSH_API + '/diag', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ step, v: VERSION, standalone: standalone(), push: 'PushManager' in window, sw: 'serviceWorker' in navigator, reg: !!U.swReg, perm: 'Notification' in window ? Notification.permission : 'none', ...extra }) }).catch(() => { }); } catch (e) { } };
 function pushOn() {
+  pushDiag('tap');
   if (!pushReady() || !standalone()) { ask('Push einschalten', 'Das geht nur in der installierten App: Fittrack über das Symbol auf dem Home-Bildschirm öffnen (iOS 16.4 oder neuer).', 'OK', false, ''); return; }
   if (Notification.permission === 'denied') { ask('Mitteilungen sind aus', 'Erlaube sie unter iOS-Einstellungen → Mitteilungen → Fittrack und versuch es nochmals.', 'OK', false, ''); return; }
   const reg = U.swReg;
@@ -589,10 +591,11 @@ async function pushOnRest(subP) {
     U.push = { on: true, id, since: Date.now() };
     if (D.life.calAlarm !== false) { D.life.calAlarm = false; save(); }
     await pushSync(true);
-    if (U.push.err) { toast(U.push.err); renderLife(); return; }
-    renderLife(); pushTest();
+    if (U.push.err) { pushDiag('sync-error', { msg: U.push.err }); toast(U.push.err); renderLife(); return; }
+    pushDiag('ok'); renderLife(); pushTest();
   } catch (e) {
     const msg = (e && (e.name ? e.name + ': ' : '') + (e.message || '')) || String(e);
+    pushDiag('error', { msg });
     U.push = { ...(U.push || {}), on: false, err: 'Einschalten fehlgeschlagen: ' + msg }; KV.set('push', U.push);
     renderLife();
     ask('Push konnte nicht eingeschaltet werden', esc(Notification.permission === 'denied' ? 'Mitteilungen sind nicht erlaubt. Einschalten unter iOS-Einstellungen → Mitteilungen → Fittrack.' : msg), 'OK', false, '');

@@ -66,6 +66,12 @@ export default {
     if (origin && !allowed.includes(origin)) return json({ error: 'origin' }, 403);
     if (+(req.headers.get('Content-Length') || 0) > 400000) return json({ error: 'too large' }, 413);
     let d; try { d = await req.json(); } catch (e) { return json({ error: 'json' }, 400); }
+    if (url.pathname === '/diag') { // technische Rückmeldung der App (ohne persönliche Daten)
+      const list = (await env.PUSH.get('diag', 'json')) || [];
+      list.push({ at: Date.now(), ua: (req.headers.get('User-Agent') || '').slice(0, 200), d: JSON.stringify(d).slice(0, 600) });
+      await env.PUSH.put('diag', JSON.stringify(list.slice(-30)));
+      return json({ ok: true });
+    }
     if (!d || !ID.test(d.id || '')) return json({ error: 'id' }, 400);
     const key = 'd:' + d.id;
     if (url.pathname === '/sync') {
