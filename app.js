@@ -3,7 +3,7 @@
 'use strict';
 {
 const { GROUPS, EQUIP, EX, DEV, SAMPLE, PHOTO } = window.SB_DATA;
-const VERSION = '2.6.0';
+const VERSION = '2.7.0';
 const DAY = 864e5;
 
 /* ---------- Hilfsfunktionen ---------- */
@@ -39,6 +39,8 @@ const ICO = {
   prev: '<path d="M15 5l-7 7 7 7"/>', next: '<path d="m9 5 7 7-7 7"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
   sport: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5l4 2.9-1.5 4.7h-5L8 10.4z"/><path d="M12 3.5v4M16 10.4l4-1.3M14.5 15.1l2.4 3.4M9.5 15.1l-2.4 3.4M8 10.4 4 9.1"/>',
   cal: '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+  rep: '<path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.7 5.6L4 15.5M4 20v-4.5h4.5"/>', life: '<rect x="4" y="4" width="16" height="16" rx="4.5"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
   cam: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', search: '<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/>'
 };
 const ico = (n, c = 'ico') => `<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true">${ICO[n]}</svg>`;
@@ -77,7 +79,7 @@ function samplePlan() {
   return { id: uid(), name: SAMPLE.name, days: SAMPLE.days.map(d => ({ id: uid(), name: d.name, items: d.items.map(i => ({ id: uid(), ...i })) })) };
 }
 function fresh() {
-  return { v: 1, created: Date.now(), settings: { hyp: 20, step: { ma: 2.5, kz: 1.25, kh: 1, lh: 2.5, kg: 1 }, weekGoal: 3, sound: true, theme: 'auto' }, exo: {}, setup: {}, cex: [], devo: {}, cdev: [], plans: [samplePlan()], planV: SAMPLE.planV, sessions: [], weights: [], active: null, lastExport: null };
+  return { v: 1, created: Date.now(), settings: { hyp: 20, step: { ma: 2.5, kz: 1.25, kh: 1, lh: 2.5, kg: 1 }, weekGoal: 3, sound: true, theme: 'auto' }, exo: {}, setup: {}, cex: [], devo: {}, cdev: [], plans: [samplePlan()], planV: SAMPLE.planV, sessions: [], weights: [], active: null, lastExport: null, life: lifeFresh() };
 }
 function migrate(d) {
   const pv = (d && d.planV) || 1;
@@ -88,6 +90,7 @@ function migrate(d) {
   for (const k of ['exo', 'devo', 'setup']) d[k] = d[k] || {};
   for (const k of ['cex', 'cdev', 'plans', 'sessions', 'weights']) d[k] = Array.isArray(d[k]) ? d[k] : [];
   d.sessions.sort((a, b) => a.start - b.start);
+  { const lf = lifeFresh(), L = Object.assign(lf, d.life || {}); L.plan = Object.assign(lifeFresh().plan, L.plan || {}); for (const k of ['done', 'skip']) if (!L[k] || typeof L[k] !== 'object') L[k] = {}; L.tasks = Array.isArray(L.tasks) ? L.tasks.filter(t => t && t.id && t.title) : []; d.life = L; }
   // Einmalig: alte Beispielpläne entfernen und den persönlichen Plan anlegen (Verlauf bleibt unverändert)
   if (pv < 2) {
     d.plans = d.plans.filter(p => p.name !== 'Beispielplan');
@@ -312,7 +315,9 @@ function setTab(t) { U.tab = t; U.stack = []; render(); window.scrollTo(0, 0); }
 
 function render() {
   document.body.classList.toggle('sportmode', U.mode === 'sport');
+  document.body.classList.toggle('lifemode', U.mode === 'life');
   if (U.mode === 'sport') { renderSport(); return; }
+  if (U.mode === 'life') { renderLife(); return; }
   const top = U.stack[U.stack.length - 1];
   const v = top ? VIEWS[top.view](top.params) : VIEWS[U.tab]();
   const head = top
@@ -332,12 +337,13 @@ const zhDay = t => new Date(t).toLocaleDateString('sv-SE', ZH); // JJJJ-MM-TT in
 function showChooser() {
   if (D && D.active) { U.mode = 'gym'; return; }
   const q = new URLSearchParams(location.search).get('modus');
-  if (q === 'gym' || q === 'sport') { U.mode = q; render(); if (q === 'sport') loadSport(); return; }
+  if (q === 'gym' || q === 'sport' || q === 'life') { U.mode = q; render(); if (q === 'sport') loadSport(); return; }
   let el = $('#chooser');
   if (!el) { el = document.createElement('div'); el.id = 'chooser'; document.body.appendChild(el); }
   el.innerHTML = `<div class="choose" role="dialog" aria-modal="true" aria-label="Bereich wählen"><p class="ch-hi">Fittrack</p>
     <button class="ch-tile gym" data-a="pickMode" data-v="gym">${ico('train', 'ico ch-i')}<b>Gym</b><span>Pläne, Training, Fortschritt</span></button>
-    <button class="ch-tile sport" data-a="pickMode" data-v="sport">${ico('sport', 'ico ch-i')}<b>Sport</b><span>Kommende Spiele und Kalender</span></button></div>`;
+    <button class="ch-tile sport" data-a="pickMode" data-v="sport">${ico('sport', 'ico ch-i')}<b>Sport</b><span>Kommende Spiele und Kalender</span></button>
+    <button class="ch-tile life" data-a="pickMode" data-v="life">${ico('life', 'ico ch-i')}<b>Life</b><span>Aufgaben, Wochenplan, Erinnerungen</span></button></div>`;
   el.hidden = false;
 }
 async function loadSport(force) {
@@ -378,7 +384,7 @@ function renderSport() {
   if (cur) list += '</ol>';
   const bad = data && data.sources ? Object.entries(data.sources).filter(([, v]) => !v.ok).map(([k]) => SRC_LABEL[k] || k) : [];
   const subscribed = D.settings.sportSub;
-  const h = `<div class="top"><h1>Sport</h1><button class="btn ghost" data-a="toGym">${ico('train')} Gym</button></div>
+  const h = `<div class="top"><h1>Sport</h1>${modeSw('sport')}</div>
   <section class="cal-card${subscribed ? ' done' : ''}">
     ${subscribed ? `<div class="row"><span class="cal-ok">${ico('cal')}</span><div class="grow"><b>Kalender «Fittrack Sport» abonniert</b><div class="sm">Neue und verschobene Spiele kommen automatisch, mit Hinweis 1 Tag vorher.</div></div></div>
       <details class="cal-help"><summary>Anleitung und Link</summary>${calHelp()}</details>`
@@ -397,6 +403,362 @@ function calHelp() {
   return `<ol class="cal-steps sm"><li>Auf «Im Kalender abonnieren» tippen und «Abonnieren» bestätigen.</li><li>Im nächsten Fenster <b>«Hinweise entfernen» ausschalten</b>, sonst zeigt das iPhone die Erinnerung 1 Tag vorher nicht an.</li><li>Auf «Hinzufügen» tippen. Der Kalender heisst «Fittrack Sport».</li></ol>
   <p class="xs mut" style="margin:6px 0 0">Funktioniert der Knopf nicht: Link kopieren und in der Kalender-App unter Kalender → Kalender hinzufügen → Kalenderabonnement einfügen.</p>
   <button class="btn ghost" style="min-height:36px;padding:0" data-a="copyCal">Link kopieren</button>`;
+}
+
+/* ---------- Life: Aufgaben, Wochenplanung, Erinnerungen ---------- */
+const LCAT = { train: ['Training', '#b3401f'], tiere: ['Tiere', '#b7791f'], pflanzen: ['Pflanzen', '#2f7d4a'], haushalt: ['Haushalt', '#2f62a8'], termin: ['Termin', '#7a3fa0'], sonst: ['Sonstiges', '#6a6c72'] };
+const WORDER = [1, 2, 3, 4, 5, 6, 0]; // Mo … So (Date.getDay)
+const WLONG = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+const REMS = [[0, 'Zur Zeit'], [10, '10 Min.'], [30, '30 Min.'], [60, '1 Std.'], [120, '2 Std.'], [1440, '1 Tag']];
+const LIDEAS = [
+  { title: 'Geckos füttern', cat: 'tiere', kind: 'repeat', days: [2, 4, 6] },
+  { title: 'Pflanzen giessen', cat: 'pflanzen', kind: 'repeat', days: [3, 0] },
+  { title: 'Wäsche waschen', cat: 'haushalt', kind: 'repeat', days: [6] },
+  { title: 'Einkaufen', cat: 'haushalt', kind: 'once' },
+  { title: 'Rechnungen zahlen', cat: 'sonst', kind: 'once' }
+];
+const lifeFresh = () => ({ tasks: [], done: {}, skip: {}, plan: { on: true, day: 0, time: '18:00', rem: [0] }, gymTime: '18:00', gymRem: [60], gymDur: 90 });
+const addDays = (s, n) => { const d = new Date(parseDay(s)); d.setDate(d.getDate() + n); return isoDay(d); };
+const wdOf = s => new Date(parseDay(s)).getDay();
+const monOf = s => addDays(s, -((wdOf(s) + 6) % 7));
+const kwOf = s => { const d = new Date(parseDay(s)); d.setDate(d.getDate() + 3 - (d.getDay() + 6) % 7); const w1 = new Date(d.getFullYear(), 0, 4); return 1 + Math.round(((d - w1) / DAY - 3 + (w1.getDay() + 6) % 7) / 7); };
+const hm = s => { const [h, m] = String(s || '0:0').split(':'); return (+h * 60 + +m) * 60e3; };
+const dShort = s => { const d = new Date(parseDay(s)); return d.getDate() + '.' + (d.getMonth() + 1) + '.'; };
+const dLong = s => new Date(parseDay(s)).toLocaleDateString('de-CH', { weekday: 'long', day: 'numeric', month: 'long' });
+const wkRange = mon => { const a = new Date(parseDay(mon)), b = new Date(parseDay(addDays(mon, 6))); return a.getDate() + '.' + (a.getMonth() === b.getMonth() ? '' : (a.getMonth() + 1) + '.') + '–' + b.toLocaleDateString('de-CH', { day: 'numeric', month: 'long' }); };
+function fmtRem(m, short) {
+  if (!m) return short ? 'Zur Zeit' : 'Zur Startzeit';
+  const s = m % 1440 === 0 ? (m / 1440) + (m === 1440 ? ' Tag' : ' Tage') : m % 60 === 0 ? (m / 60) + ' Std.' : m > 60 ? Math.floor(m / 60) + ' Std. ' + (m % 60) + ' Min.' : m + ' Min.';
+  return short ? s : s + ' vorher';
+}
+function firstOcc(t) { let s = t.from; for (let i = 0; i < 14; i++) { if (t.days.includes(wdOf(s))) return s; s = addDays(s, 1); } return t.from; }
+function occursOn(t, day) {
+  if (t.kind === 'once') return t.date === day;
+  if (!t.days || !t.days.length || day < t.from || (t.until && day > t.until) || !t.days.includes(wdOf(day))) return false;
+  const e = t.every || 1; if (e === 1) return true;
+  const w = Math.round((parseDay(monOf(day)) - parseDay(monOf(firstOcc(t)))) / (7 * DAY));
+  return w >= 0 && w % e === 0;
+}
+function occs(day) {
+  const L = D.life;
+  return L.tasks.filter(t => occursOn(t, day) && !L.skip[t.id + '|' + day]).map(t => ({ t, day, k: t.id + '|' + day, done: !!L.done[t.id + '|' + day] }))
+    .sort((a, b) => (a.done - b.done) || ((a.t.time || '99') < (b.t.time || '99') ? -1 : (a.t.time || '99') > (b.t.time || '99') ? 1 : (a.t.created || 0) - (b.t.created || 0)));
+}
+const occStart = o => parseDay(o.day) + hm(o.t.time);
+const gymTasks = mon => D.life.tasks.filter(t => t.gym && t.kind === 'once' && t.date >= mon && t.date <= addDays(mon, 6));
+function overdue(today) {
+  const L = D.life, min = addDays(today, -14);
+  return L.tasks.filter(t => t.kind === 'once' && t.date < today && t.date >= min && !L.done[t.id + '|' + t.date]).sort((a, b) => a.date < b.date ? -1 : 1).map(t => ({ t, day: t.date, k: t.id + '|' + t.date, done: false, late: true }));
+}
+const repText = t => (t.every > 1 ? `Alle ${t.every} Wochen · ` : '') + (t.days.length === 7 ? 'Täglich' : WORDER.filter(d => t.days.includes(d)).map(d => WD[d]).join(' · '));
+
+/* Kalender (.ics): nur Aufgaben mit fixer Uhrzeit */
+const calSig = t => JSON.stringify([t.title, t.kind, t.date, t.days, t.every, t.from, t.time, t.dur, t.rem, t.note]);
+const planSig = p => JSON.stringify([p.day, p.time, p.rem]);
+function calPending(all) {
+  const L = D.life, today = isoDay(Date.now());
+  const list = L.tasks.filter(t => t.time && (t.kind === 'repeat' || t.date >= today) && (all || t.cal !== calSig(t)));
+  const plan = L.plan.on && (all || L.plan.cal !== planSig(L.plan));
+  return { list, plan, n: list.length + (plan ? 1 : 0) };
+}
+const icsEsc = s => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+function icsFold(line) {
+  const enc = new TextEncoder(); let out = '', cur = '', n = 0;
+  for (const ch of line) { const b = enc.encode(ch).length; if (n + b > 74) { out += cur + '\r\n '; cur = ''; n = 1; } cur += ch; n += b; }
+  return out + cur;
+}
+const icsT = t => { const d = new Date(t); return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + 'T' + pad(d.getHours()) + pad(d.getMinutes()) + '00'; };
+const BYDAY = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+const trig = m => !m ? 'PT0S' : m % 1440 === 0 ? `-P${m / 1440}D` : m % 60 === 0 ? `-PT${m / 60}H` : `-PT${m}M`;
+function icsEvent(o) {
+  const L = ['BEGIN:VEVENT', 'UID:' + o.uid, 'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, ''), 'SEQUENCE:' + (o.seq || 0),
+    'SUMMARY:' + icsEsc(o.title), 'DTSTART;TZID=Europe/Zurich:' + icsT(o.start), 'DTEND;TZID=Europe/Zurich:' + icsT(o.start + (o.dur || 60) * 60e3)];
+  if (o.rrule) L.push('RRULE:' + o.rrule);
+  if (o.cat) L.push('CATEGORIES:' + icsEsc(o.cat));
+  if (o.note) L.push('DESCRIPTION:' + icsEsc(o.note));
+  for (const m of o.rem || []) L.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEsc(o.title), 'TRIGGER:' + trig(m), 'END:VALARM');
+  L.push('END:VEVENT');
+  return L;
+}
+function lifeIcs(p) {
+  const out = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Fittrack//Life//DE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+    'BEGIN:VTIMEZONE', 'TZID:Europe/Zurich', 'BEGIN:DAYLIGHT', 'TZOFFSETFROM:+0100', 'TZOFFSETTO:+0200', 'TZNAME:CEST', 'DTSTART:19700329T020000', 'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU', 'END:DAYLIGHT',
+    'BEGIN:STANDARD', 'TZOFFSETFROM:+0200', 'TZOFFSETTO:+0100', 'TZNAME:CET', 'DTSTART:19701025T030000', 'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU', 'END:STANDARD', 'END:VTIMEZONE'];
+  for (const t of p.list) {
+    const day = t.kind === 'once' ? t.date : firstOcc(t);
+    out.push(...icsEvent({
+      uid: t.id + '@fittrack-life', seq: t.nseq ?? t.seq, title: t.title, start: parseDay(day) + hm(t.time), dur: t.dur, rem: t.rem, note: t.note, cat: (LCAT[t.cat] || LCAT.sonst)[0],
+      rrule: t.kind === 'repeat' ? `FREQ=WEEKLY;WKST=MO${t.every > 1 ? ';INTERVAL=' + t.every : ''};BYDAY=${WORDER.filter(d => t.days.includes(d)).map(d => BYDAY[d]).join(',')}` : null
+    }));
+  }
+  if (p.plan) {
+    const P = D.life.plan, today = isoDay(Date.now());
+    let s = today; while (wdOf(s) !== P.day) s = addDays(s, 1);
+    out.push(...icsEvent({ uid: 'wochenplanung@fittrack-life', seq: P.nseq ?? P.seq, title: 'Nächste Woche planen: Gym-Zeiten festlegen', start: parseDay(s) + hm(P.time), dur: 15, rem: P.rem, note: 'Fittrack öffnen → Life → «Nächste Woche planen».', rrule: 'FREQ=WEEKLY;BYDAY=' + BYDAY[P.day] }));
+  }
+  out.push('END:VCALENDAR');
+  return out.map(icsFold).join('\r\n') + '\r\n';
+}
+// Öffnet die Kalenderdatei (iPhone: «Alle hinzufügen»); share = über das Teilen-Menü
+async function lifeCal(share, all) {
+  const L = D.life, p = calPending(all);
+  if (!p.n) { toast('Alle Termine sind schon im Kalender'); return; }
+  for (const t of p.list) t.nseq = t.cal && t.cal !== calSig(t) ? (t.seq || 0) + 1 : (t.seq || 0);
+  L.plan.nseq = L.plan.cal && L.plan.cal !== planSig(L.plan) ? (L.plan.seq || 0) + 1 : (L.plan.seq || 0);
+  const ics = lifeIcs(p), name = 'fittrack-life.ics';
+  let ok = false;
+  if (share) {
+    try {
+      const file = new File([ics], name, { type: 'text/calendar' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Fittrack Life' }); ok = true; }
+    } catch (e) { if (e.name === 'AbortError') { for (const t of p.list) delete t.nseq; delete L.plan.nseq; return; } }
+  }
+  if (!ok) {
+    const a = document.createElement('a');
+    a.href = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics); a.download = name; a.target = '_blank'; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 1500);
+  }
+  for (const t of p.list) { t.seq = t.nseq; delete t.nseq; t.cal = calSig(t); }
+  if (p.plan) { L.plan.seq = L.plan.nseq; L.plan.cal = planSig(L.plan); }
+  delete L.plan.nseq;
+  await save(); if (U.mode === 'life') renderLife();
+  toast(`${p.n} ${p.n === 1 ? 'Termin' : 'Termine'} bereit. Im Kalender auf «Alle hinzufügen» tippen.`, { ms: 5000 });
+}
+
+/* Mitteilungen (solange Fittrack offen ist) und App-Symbol */
+let lfLast = Date.now();
+async function lfNotify(title, body, tag) {
+  let shown = false;
+  if ('Notification' in window && Notification.permission === 'granted') {
+    try {
+      const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
+      if (reg) { await reg.showNotification(title, { body, tag, icon: 'icons/icon-192.png', data: { url: './?modus=life' } }); shown = true; }
+      else { new Notification(title, { body, tag }); shown = true; }
+    } catch (e) { }
+  }
+  if (!shown || document.visibilityState === 'visible') toast(body, { title, ms: 7000 });
+}
+function lifeTick() {
+  if (!D || !D.life) return;
+  const L = D.life, now = Date.now(), from = Math.max(lfLast, now - 10 * 60e3), today = isoDay(now);
+  lfLast = now;
+  for (const day of [today, addDays(today, 1), addDays(today, 2)]) for (const o of occs(day)) {
+    if (!o.t.time || o.done) continue;
+    for (const m of o.t.rem || []) { const at = occStart(o) - m * 60e3; if (at > from && at <= now) lfNotify(o.t.title, (m ? fmtRem(m, true) + ' bis zum Start · ' : 'Jetzt · ') + o.t.time + ' Uhr', o.k + ':' + m); }
+  }
+  if (L.plan.on && wdOf(today) === L.plan.day) {
+    const at = parseDay(today) + hm(L.plan.time);
+    if (at > from && at <= now && !gymTasks(addDays(monOf(today), 7)).length) lfNotify('Nächste Woche planen', 'Zeit, deine Gym-Zeiten für nächste Woche festzulegen.', 'plan-' + today);
+  }
+  lifeBadge();
+}
+function lifeBadge() {
+  if (!D || !D.life || !('setAppBadge' in navigator)) return;
+  const n = occs(isoDay(Date.now())).filter(o => !o.done).length;
+  (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => { });
+}
+setInterval(lifeTick, 20000);
+
+/* Ansicht */
+const modeSw = cur => `<div class="msw" role="group" aria-label="Bereich">${[['gym', 'Gym', 'toGym'], ['sport', 'Sport', 'toSport'], ['life', 'Life', 'toLife']].map(([k, l, a]) => `<button data-a="${a}" aria-pressed="${cur === k}">${l}</button>`).join('')}</div>`;
+function renderLife() {
+  const today = isoDay(Date.now());
+  if (!U.lfWeek) U.lfWeek = monOf(today);
+  const view = U.lfView || 'week', b0 = $('#lfBoard'), keep = b0 && U.lfShown === U.lfWeek ? b0.scrollLeft : null;
+  let h = `<div class="top"><h1>Life</h1>${modeSw('life')}</div>
+  <div class="segc" role="tablist" aria-label="Ansicht">${[['week', 'Woche'], ['tasks', 'Aufgaben']].map(([k, l]) => `<button role="tab" data-a="lfView" data-v="${k}" aria-selected="${view === k}">${l}</button>`).join('')}</div>`;
+  h += view === 'week' ? lifeWeek(today) : lifeTasks(today);
+  h += `<button class="lf-fab" data-a="lfNew" aria-label="Neue Aufgabe">${ico('plus')}</button>`;
+  $('#app').innerHTML = h; $('#tabs').innerHTML = '';
+  const b = $('#lfBoard');
+  if (b) {
+    const cols = b.children, step = cols.length > 1 ? cols[1].offsetLeft - cols[0].offsetLeft : 0;
+    if (keep != null) b.scrollLeft = keep;
+    else { const days = [...Array(7)].map((_, i) => addDays(U.lfWeek, i)); let i = days.indexOf(U.lfDay); if (i < 0) i = Math.max(0, days.indexOf(today)); b.scrollLeft = i * step; markDay(i); }
+    let raf = 0;
+    b.addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => markDay(step ? Math.round(b.scrollLeft / step) : 0)); }, { passive: true });
+    U.lfShown = U.lfWeek;
+  } else U.lfShown = null;
+  lifeBadge();
+}
+function markDay(i) {
+  i = Math.max(0, Math.min(6, i));
+  U.lfDay = addDays(U.lfWeek, i);
+  document.querySelectorAll('.lf-days button').forEach((x, j) => x.setAttribute('aria-current', j === i ? 'true' : 'false'));
+}
+function lfCard(o) {
+  const t = o.t, c = LCAT[t.cat] || LCAT.sonst, inCal = t.time && t.cal === calSig(t);
+  const meta = [`<span>${esc(c[0])}</span>`];
+  if (o.late) meta.unshift(`<span class="lf-late">Überfällig · ${esc(WD[wdOf(o.day)] + ' ' + dShort(o.day))}</span>`);
+  if (t.kind === 'repeat') meta.push(`<span>${ico('rep')}${esc(repText(t))}</span>`);
+  if (t.time && t.rem && t.rem.length) meta.push(`<span>${ico('bell')}${esc(fmtRem(t.rem[0], true))}${t.rem.length > 1 ? ' +' + (t.rem.length - 1) : ''}</span>`);
+  if (inCal) meta.push(`<span title="Im Kalender">${ico('cal')}</span>`);
+  return `<li class="lf-card${o.done ? ' done' : ''}" style="--c:${c[1]}"><button class="lf-chk" data-a="lfDone" data-k="${esc(o.k)}" aria-pressed="${o.done}" aria-label="${esc(t.title)} ${o.done ? 'wieder öffnen' : 'abhaken'}"><span>${ico('check')}</span></button>
+    <button class="lf-body" data-a="lfOpen" data-k="${esc(o.k)}">${t.time ? `<span class="lf-time">${esc(t.time)}</span>` : ''}<b>${esc(t.title)}</b><span class="lf-meta">${meta.join('')}</span></button></li>`;
+}
+function lifeWeek(today) {
+  const L = D.life, mon = U.lfWeek, days = [...Array(7)].map((_, i) => addDays(mon, i)), cur = monOf(today) === mon, next = addDays(monOf(today), 7);
+  const per = days.map(d => occs(d)), all = per.flat(), done = all.filter(o => o.done).length;
+  const late = cur ? overdue(today) : [];
+  const pct = all.length ? done / all.length : 0, R = 27, C = 2 * Math.PI * R;
+  let sub;
+  if (cur) {
+    const open = per[days.indexOf(today)].filter(o => !o.done).length + late.length;
+    const nx = [today, addDays(today, 1)].flatMap(d => occs(d)).filter(o => o.t.time && !o.done && occStart(o) > Date.now())[0];
+    sub = `<b>${open ? `Heute ${open} offen` : 'Heute alles erledigt'}</b><span>${nx ? `Als Nächstes: ${nx.day === today ? '' : 'morgen '}${esc(nx.t.time)} ${esc(nx.t.title)}` : 'Keine weiteren Termine heute'}</span>`;
+  } else sub = `<b>${all.length} ${all.length === 1 ? 'Aufgabe' : 'Aufgaben'}</b><span>${done} erledigt</span>`;
+  let h = `<div class="lf-wk"><button class="iconbtn" data-a="lfWeek" data-n="-1" aria-label="Vorherige Woche">${ico('prev')}</button>
+    <div class="grow"><b>KW ${kwOf(mon)}${cur ? ' · diese Woche' : mon === next ? ' · nächste Woche' : ''}</b><span>${esc(wkRange(mon))}</span></div>
+    ${cur ? '' : `<button class="btn ghost" data-a="lfWeek" data-n="0">Heute</button>`}<button class="iconbtn" data-a="lfWeek" data-n="1" aria-label="Nächste Woche">${ico('next')}</button></div>
+  <section class="lf-hero"><div class="lf-ring" role="img" aria-label="${done} von ${all.length} erledigt"><svg viewBox="0 0 64 64"><circle class="bg" cx="32" cy="32" r="${R}"/><circle class="fg" cx="32" cy="32" r="${R}" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - pct)).toFixed(1)}"/></svg><b>${done}<small>/${all.length}</small></b></div><div class="lf-sum">${sub}</div></section>`;
+  if (cur || mon === next) {
+    const g = gymTasks(next), near = [5, 6, 0].includes(wdOf(today)) || wdOf(today) === L.plan.day;
+    if (!g.length && (near || mon === next)) h += `<div class="lf-banner"><span class="ic">${ico('train')}</span><div class="grow"><b>Nächste Woche planen</b><div class="sm">Leg deine Gym-Zeiten für KW ${kwOf(next)} fest.</div></div><button class="btn pri" data-a="lfPlan" data-w="${next}">Planen</button></div>`;
+    else if (g.length) h += `<button class="lf-line" data-a="lfPlan" data-w="${next}">${ico('train')}<span class="grow">KW ${kwOf(next)}: ${g.length} ${g.length === 1 ? 'Training' : 'Trainings'} geplant</span><span class="lnk">Ändern</span></button>`;
+  }
+  const pend = calPending();
+  if (pend.n) h += `<div class="lf-banner teal"><span class="ic">${ico('cal')}</span><div class="grow"><b>${pend.n} ${pend.n === 1 ? 'Termin' : 'Termine'} noch nicht im Kalender</b><div class="sm">Damit dich das iPhone erinnert.</div></div><button class="btn" data-a="lfCal">Übernehmen</button></div>`;
+  h += `<div class="lf-days" role="group" aria-label="Tage">${days.map((d, i) => { const n = per[i].length, o = per[i].filter(x => !x.done).length; return `<button data-a="lfGo" data-i="${i}" class="${d === today ? 'today' : ''}" aria-current="false"><span>${WD[wdOf(d)]}</span><b>${new Date(parseDay(d)).getDate()}</b><i class="${n ? o ? 'open' : 'ok' : ''}"></i><em class="lf-vh">${esc(dLong(d))}, ${n ? o + ' offen' : 'nichts geplant'}</em></button>`; }).join('')}</div>`;
+  h += `<div class="lf-board" id="lfBoard">${days.map((d, i) => {
+    const list = per[i], extra = d === today ? late : [], open = list.filter(o => !o.done).length;
+    return `<section class="lf-col${d === today ? ' today' : ''}" aria-label="${esc(dLong(d))}"><header><b>${WLONG[wdOf(d)]}</b><span>${dShort(d)}</span>${d === today ? '<i class="lf-pill">Heute</i>' : ''}<em>${list.length ? `${list.length - open}/${list.length}` : ''}</em></header>
+      ${list.length || extra.length ? `<ul class="lf-cards">${extra.map(lfCard).join('')}${list.map(lfCard).join('')}</ul>` : `<p class="lf-empty">Nichts geplant</p>`}
+      <button class="lf-add" data-a="lfNew" data-d="${d}">${ico('plus')} Aufgabe</button></section>`;
+  }).join('')}</div>`;
+  return h;
+}
+function lfRow(t, sub) {
+  const c = LCAT[t.cat] || LCAT.sonst;
+  return `<li><button class="lf-row" data-a="lfEdit" data-id="${t.id}" style="--c:${c[1]}"><span class="lf-dot"></span><span class="grow"><b>${esc(t.title)}</b><span class="sm mut">${sub}</span></span>${t.time && t.cal === calSig(t) ? ico('cal', 'ico lf-in') : ''}${ico('chev', 'ico mut')}</button></li>`;
+}
+function lifeTasks(today) {
+  const L = D.life, next = addDays(monOf(today), 7), pend = calPending();
+  const rep = L.tasks.filter(t => t.kind === 'repeat').sort((a, b) => a.title.localeCompare(b.title, 'de'));
+  const once = L.tasks.filter(t => t.kind === 'once' && t.date >= today).sort((a, b) => (a.date + (a.time || '99')) < (b.date + (b.time || '99')) ? -1 : 1);
+  const past = L.tasks.filter(t => t.kind === 'once' && t.date < today).length;
+  const tline = t => [t.time ? t.time + ' Uhr' : 'ohne Uhrzeit', t.time && t.rem.length ? t.rem.map(m => fmtRem(m, true)).join(', ') : ''].filter(Boolean).join(' · ');
+  const P = L.plan, perm = 'Notification' in window ? Notification.permission : 'none';
+  let h = `<section class="card sec lf-box"><div class="row"><span class="lf-ic">${ico('train')}</span><div class="grow"><b>Wochenplanung</b><div class="sm mut">Erinnert dich, die Gym-Zeiten für die nächste Woche festzulegen.</div></div></div>
+    <label class="lf-sw"><input type="checkbox" role="switch" data-c="lfPlanOn" ${P.on ? 'checked' : ''}><span class="grow"><b>Erinnerung</b><small>${P.on ? `Jeden ${WLONG[P.day]} um ${esc(P.time)} Uhr` : 'Aus'}</small></span></label>
+    ${P.on ? `<div class="lf-two"><label class="field"><span>Tag</span><select class="inp" data-c="lfPlanDay">${WORDER.map(d => `<option value="${d}" ${d === P.day ? 'selected' : ''}>${WLONG[d]}</option>`).join('')}</select></label><label class="field"><span>Uhrzeit</span><input class="inp" type="time" data-c="lfPlanTime" value="${esc(P.time)}"></label></div>` : ''}
+    <button class="btn pri blk lg" data-a="lfPlan" data-w="${next}">Trainings für KW ${kwOf(next)} planen</button></section>
+  <section class="card sec lf-box"><div class="row"><span class="lf-ic teal">${ico('cal')}</span><div class="grow"><b>Apple-Kalender</b><div class="sm mut">Aufgaben mit fixer Uhrzeit kommen samt Erinnerungen in den Kalender. Das iPhone meldet sich dann auch, wenn Fittrack geschlossen ist.</div></div></div>
+    <p class="lf-stat">${pend.n ? `<b>${pend.n}</b> ${pend.n === 1 ? 'Termin ist' : 'Termine sind'} neu oder geändert` : `${ico('check')} Alles im Kalender`}</p>
+    <div class="lf-two"><button class="btn pri" data-a="lfCal" ${pend.n ? '' : 'disabled'}>Übernehmen</button><button class="btn" data-a="lfCal" data-share="1" ${pend.n ? '' : 'disabled'}>Als Datei teilen</button></div>
+    <details class="cal-help"><summary>So funktioniert es</summary><ol class="cal-steps sm"><li>Auf «Übernehmen» tippen. Das iPhone zeigt die Termine an.</li><li>«Alle hinzufügen» wählen und den Kalender aussuchen.</li><li>Öffnet sich nichts: «Als Datei teilen» → «In Dateien sichern», dann die Datei in der Dateien-App antippen.</li></ol>
+    <p class="xs mut" style="margin:6px 0 0">Wiederkehrende Aufgaben wiederholen sich im Kalender von selbst. Änderst oder löschst du eine Aufgabe, die schon im Kalender steht, lösch den alten Eintrag dort von Hand.</p>
+    <button class="btn ghost" style="min-height:36px;padding:0" data-a="lfCal" data-all="1">Alle Termine nochmals übernehmen</button></details></section>
+  <section class="card sec lf-box"><div class="row"><span class="lf-ic gray">${ico('bell')}</span><div class="grow"><b>Mitteilungen von Fittrack</b><div class="sm mut">${perm === 'granted' ? 'Aktiv, solange Fittrack geöffnet ist. Das App-Symbol zeigt die offenen Aufgaben von heute.' : perm === 'denied' ? 'Ausgeschaltet. Einschalten unter iOS-Einstellungen → Mitteilungen → Fittrack.' : perm === 'none' ? 'Nur in der installierten App vom Home-Bildschirm verfügbar.' : 'Zusätzlich zum Kalender: Hinweise und Zähler am App-Symbol, solange Fittrack geöffnet ist.'}</div></div></div>
+    ${perm === 'default' ? `<button class="btn blk" data-a="lfPerm">Mitteilungen erlauben</button>` : ''}</section>`;
+  h += `<div class="sec"><h2>Wiederkehrend</h2></div>${rep.length ? `<ul class="lf-list">${rep.map(t => lfRow(t, esc([repText(t), tline(t)].join(' · ')))).join('')}</ul>` : `<p class="note">Noch keine. Zum Beispiel «Geckos füttern» jeden Dienstag, Donnerstag und Samstag.</p>`}`;
+  h += `<div class="sec"><h2>Einmalig</h2></div>${once.length ? `<ul class="lf-list">${once.map(t => lfRow(t, esc([(t.date === today ? 'Heute' : WD[wdOf(t.date)] + ' ' + dShort(t.date)), tline(t)].join(' · ')))).join('')}</ul>` : `<p class="note">Keine anstehenden Aufgaben.</p>`}
+    ${past ? `<p class="xs mut" style="margin-top:8px">${past} vergangene ${past === 1 ? 'Aufgabe' : 'Aufgaben'} ausgeblendet. <button class="btn ghost" style="min-height:32px;padding:0 4px;font-size:13px" data-a="lfClean">Aufräumen</button></p>` : ''}`;
+  h += `<div class="sec"><h2>Ideen</h2></div><div class="chips">${LIDEAS.map((x, i) => `<button class="chip" data-a="lfIdea" data-i="${i}">${esc(x.title)}</button>`).join('')}</div>`;
+  return h;
+}
+
+/* Formular: neue oder bestehende Aufgabe */
+function lifeSheet(t, preset = {}) {
+  const today = isoDay(Date.now()), v = t || { title: '', cat: 'sonst', kind: 'once', date: U.lfDay || today, days: [], every: 1, from: today, time: null, dur: 60, rem: [60], note: '', ...preset };
+  const rems = [...REMS.map(r => r[0]), ...(v.rem || []).filter(m => !REMS.some(r => r[0] === m))];
+  openSheet(() => `<div class="sh row"><h2 class="grow">${t ? 'Aufgabe bearbeiten' : 'Neue Aufgabe'}</h2><button class="btn ghost" data-a="sheetClose">Abbrechen</button></div>
+  <form id="lifeForm" class="lf-form stack" ${t ? `data-id="${t.id}"` : ''} novalidate>
+    <input class="inp big" name="title" value="${esc(v.title)}" placeholder="z. B. Geckos füttern" maxlength="80" autocomplete="off" enterkeyhint="done" aria-label="Titel">
+    <fieldset><legend class="lab">Kategorie</legend><div class="ck">${Object.entries(LCAT).map(([k, c]) => `<label style="--c:${c[1]}"><input type="radio" name="cat" value="${k}" ${v.cat === k ? 'checked' : ''}><span><i class="cd"></i>${c[0]}</span></label>`).join('')}</div></fieldset>
+    <fieldset><legend class="lab">Wann</legend><div class="segc lf-kind">${[['once', 'Einmalig'], ['repeat', 'Wiederkehrend']].map(([k, l]) => `<label><input type="radio" name="kind" value="${k}" ${v.kind === k ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div></fieldset>
+    <label class="field l-once"><span>Datum</span><input class="inp" type="date" name="date" value="${esc(v.date || today)}"></label>
+    <div class="l-rep stack"><fieldset><legend class="lab">An diesen Tagen</legend><div class="ck lf-wd">${WORDER.map(d => `<label><input type="checkbox" name="days" value="${d}" ${(v.days || []).includes(d) ? 'checked' : ''}><span>${WD[d]}</span></label>`).join('')}</div></fieldset>
+      <div class="lf-two"><label class="field"><span>Rhythmus</span><select class="inp" name="every">${[1, 2, 3, 4].map(n => `<option value="${n}" ${(v.every || 1) === n ? 'selected' : ''}>${n === 1 ? 'Jede Woche' : `Alle ${n} Wochen`}</option>`).join('')}</select></label><label class="field"><span>Ab</span><input class="inp" type="date" name="from" value="${esc(v.from || today)}"></label></div></div>
+    <label class="lf-sw"><input type="checkbox" role="switch" name="timed" ${v.time ? 'checked' : ''}><span class="grow"><b>Fixe Uhrzeit</b><small>Nur dann gibt es Erinnerungen und einen Kalendereintrag.</small></span></label>
+    <div class="l-time stack"><div class="lf-two"><label class="field"><span>Uhrzeit</span><input class="inp" type="time" name="time" value="${esc(v.time || '18:00')}"></label><label class="field"><span>Dauer</span><select class="inp" name="dur">${[15, 30, 45, 60, 90, 120, 180].map(n => `<option value="${n}" ${(v.dur || 60) === n ? 'selected' : ''}>${n < 60 ? n + ' Min.' : (n / 60).toLocaleString('de-CH') + ' Std.'}</option>`).join('')}</select></label></div>
+      <fieldset><legend class="lab">Erinnerungen <small>(mehrere möglich)</small></legend><div class="ck">${rems.map(m => `<label><input type="checkbox" name="rem" value="${m}" ${(v.rem || []).includes(m) ? 'checked' : ''}><span>${ico('bell')}${esc(fmtRem(m, true))}</span></label>`).join('')}</div></fieldset>
+      <div class="lf-cust"><span class="lab" style="margin:0">Eigene:</span><input class="inp" type="number" inputmode="numeric" name="cval" min="1" max="999" placeholder="z. B. 45" aria-label="Eigene Erinnerung, Anzahl"><select class="inp" name="cunit" aria-label="Einheit"><option value="m">Min.</option><option value="h">Std.</option><option value="d">Tage</option></select><span class="sm mut">vorher</span></div></div>
+    <p class="note l-notime" style="margin-top:8px">Ohne Uhrzeit erscheint die Aufgabe nur im Wochen-Board zum Abhaken.</p>
+    <label class="field"><span>Notiz</span><textarea class="inp" name="note" rows="2" placeholder="optional">${esc(v.note || '')}</textarea></label>
+    <button class="btn pri lg blk" type="submit">Speichern</button>
+    ${t ? `<button class="btn lg blk dng" type="button" data-a="lfDel" data-id="${t.id}">Aufgabe löschen</button>` : ''}
+  </form>`);
+  if (!t && !preset.title) setTimeout(() => $('#lifeForm [name=title]')?.focus(), 60);
+}
+// Trainings einer Woche festlegen
+function planSheet(mon) {
+  const L = D.life, ex = gymTasks(mon), days = [...Array(7)].map((_, i) => addDays(mon, i)), today = isoDay(Date.now());
+  const title = (ex[0] && ex[0].title) || 'Training', rem = (ex[0] && ex[0].rem) || L.gymRem || [60], dur = (ex[0] && ex[0].dur) || L.gymDur || 90;
+  const names = [...new Set(D.plans.flatMap(p => p.days.map(d => d.name)))];
+  openSheet(() => `<div class="sh row"><h2 class="grow">Trainings KW ${kwOf(mon)}</h2><button class="btn ghost" data-a="sheetClose">Abbrechen</button></div>
+  <form id="planForm" class="lf-form stack" data-w="${mon}" novalidate>
+    <p class="sm mut" style="margin:0">${esc(wkRange(mon))}. Tage antippen und Uhrzeit wählen.</p>
+    <ul class="lf-plan">${days.map(d => { const e = ex.find(x => x.date === d), past = d < today; return `<li><label class="lf-pd"><input type="checkbox" name="on" value="${d}" ${e ? 'checked' : ''} ${past && !e ? 'disabled' : ''}><span><b>${WLONG[wdOf(d)]}</b><small>${dShort(d)}${past ? ' · vorbei' : ''}</small></span></label><input class="inp" type="time" name="t-${d}" value="${esc((e && e.time) || L.gymTime || '18:00')}" aria-label="Uhrzeit ${WLONG[wdOf(d)]}" ${past && !e ? 'disabled' : ''}></li>`; }).join('')}</ul>
+    <div class="lf-two"><label class="field"><span>Bezeichnung</span><input class="inp" name="title" value="${esc(title)}" list="lfNames" maxlength="60"></label><label class="field"><span>Dauer</span><select class="inp" name="dur">${[45, 60, 75, 90, 120].map(n => `<option value="${n}" ${dur === n ? 'selected' : ''}>${n} Min.</option>`).join('')}</select></label></div>
+    <datalist id="lfNames">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+    <fieldset><legend class="lab">Erinnerungen</legend><div class="ck">${REMS.map(([m]) => `<label><input type="checkbox" name="rem" value="${m}" ${rem.includes(m) ? 'checked' : ''}><span>${ico('bell')}${esc(fmtRem(m, true))}</span></label>`).join('')}</div></fieldset>
+    <label class="tog acc"><input type="checkbox" name="cal" checked> Danach in den Kalender übernehmen</label>
+    <button class="btn pri lg blk" type="submit">Speichern</button>
+  </form>`);
+}
+// Einzelne Aufgabe an einem Tag
+function occSheet(k) {
+  const [id, day] = k.split('|'), L = D.life, t = L.tasks.find(x => x.id === id); if (!t) return;
+  const c = LCAT[t.cat] || LCAT.sonst, today = isoDay(Date.now());
+  openSheet(() => { const done = !!L.done[k]; return `<div class="sh row"><span class="lf-dot" style="--c:${c[1]};width:14px;height:14px"></span><h2 class="grow">${esc(t.title)}</h2><button class="btn ghost" data-a="sheetClose">Schliessen</button></div>
+  <dl class="kv lf-kv"><dt>Tag</dt><dd>${esc(dLong(day))}</dd>${t.time ? `<dt>Zeit</dt><dd>${esc(t.time)} – ${esc(fmtTime(parseDay(day) + hm(t.time) + (t.dur || 60) * 60e3))} Uhr</dd>` : '<dt>Zeit</dt><dd>ohne Uhrzeit</dd>'}
+    <dt>Kategorie</dt><dd>${esc(c[0])}</dd>${t.kind === 'repeat' ? `<dt>Wiederholung</dt><dd>${esc(repText(t))}</dd>` : ''}
+    ${t.time ? `<dt>Erinnerungen</dt><dd>${t.rem.length ? esc(t.rem.map(m => fmtRem(m)).join(', ')) : 'keine'}</dd><dt>Kalender</dt><dd>${t.cal === calSig(t) ? 'übernommen' : t.cal ? 'geändert, noch nicht übernommen' : 'noch nicht übernommen'}</dd>` : ''}</dl>
+  ${t.note ? `<p class="lf-note">${esc(t.note)}</p>` : ''}
+  <div class="stack" style="margin-top:16px"><button class="btn lg blk ${done ? '' : 'pri'}" data-a="lfDone" data-k="${esc(k)}" data-close="1">${done ? 'Wieder öffnen' : `${ico('check')} Erledigt`}</button>
+    ${t.cat === 'train' && day === today && !done ? `<button class="btn lg blk" data-a="toGym">${ico('train')} Zum Training</button>` : ''}
+    ${t.kind === 'once' && !done ? `<div class="lf-two">${day !== today ? `<button class="btn" data-a="lfMove" data-id="${t.id}" data-d="${today}">Auf heute</button>` : ''}<button class="btn" data-a="lfMove" data-id="${t.id}" data-d="${addDays(day < today ? today : day, 1)}">Auf morgen</button></div>` : ''}
+    ${t.kind === 'repeat' && !done ? `<button class="btn lg blk" data-a="lfSkip" data-k="${esc(k)}">Dieses Mal auslassen</button>` : ''}
+    <button class="btn lg blk ghost" data-a="lfEdit" data-id="${t.id}">${ico('edit')} Bearbeiten</button></div>`; });
+}
+async function lifeSubmit(f) {
+  const L = D.life, fd = new FormData(f), today = isoDay(Date.now());
+  if (f.id === 'lifeForm') {
+    const title = (fd.get('title') || '').trim(), kind = fd.get('kind') === 'repeat' ? 'repeat' : 'once', timed = !!fd.get('timed'), time = fd.get('time') || '';
+    const days = fd.getAll('days').map(Number);
+    if (!title) { toast('Bitte einen Titel eingeben'); $('#lifeForm [name=title]')?.focus(); return; }
+    if (kind === 'repeat' && !days.length) { toast('Bitte mindestens einen Tag wählen'); return; }
+    if (timed && !/^\d\d:\d\d$/.test(time)) { toast('Bitte eine Uhrzeit eingeben'); return; }
+    let rem = fd.getAll('rem').map(Number);
+    const cv = num(fd.get('cval'));
+    if (timed && cv > 0) rem.push(Math.round(cv * { m: 1, h: 60, d: 1440 }[fd.get('cunit')] || cv));
+    rem = [...new Set(rem)].filter(m => m >= 0 && m <= 14 * 1440).sort((a, b) => a - b).slice(0, 6);
+    const v = { title, cat: LCAT[fd.get('cat')] ? fd.get('cat') : 'sonst', kind, date: kind === 'once' ? (fd.get('date') || today) : null, days: kind === 'repeat' ? days : [], every: kind === 'repeat' ? (+fd.get('every') || 1) : 1, from: kind === 'repeat' ? (fd.get('from') || today) : null, time: timed ? time : null, dur: timed ? (+fd.get('dur') || 60) : null, rem: timed ? rem : [], note: (fd.get('note') || '').trim() };
+    const id = f.dataset.id;
+    let t = id && L.tasks.find(x => x.id === id);
+    if (!t) { t = { id: uid(), created: Date.now(), seq: 0 }; L.tasks.push(t); }
+    Object.assign(t, v);
+    if (t.gym && (kind !== 'once' || t.cat !== 'train')) delete t.gym;
+    await save(); closeSheet();
+    if (kind === 'once') { U.lfWeek = monOf(v.date); U.lfDay = v.date; }
+    renderLife(); toast(id ? 'Aufgabe gespeichert' : 'Aufgabe erstellt'); return;
+  }
+  if (f.id === 'planForm') {
+    const mon = f.dataset.w, on = fd.getAll('on'), title = (fd.get('title') || '').trim() || 'Training', dur = +fd.get('dur') || 90, rem = fd.getAll('rem').map(Number).sort((a, b) => a - b);
+    for (const d of [...Array(7)].map((_, i) => addDays(mon, i))) {
+      const e = gymTasks(mon).find(x => x.date === d), time = fd.get('t-' + d) || L.gymTime || '18:00';
+      if (on.includes(d)) {
+        const v = { title, cat: 'train', kind: 'once', date: d, days: [], every: 1, from: null, time, dur, rem, gym: true };
+        if (e) Object.assign(e, v); else L.tasks.push({ id: uid(), created: Date.now(), seq: 0, note: '', ...v });
+        L.gymTime = time;
+      } else if (e) { L.tasks = L.tasks.filter(x => x !== e); delete L.done[e.id + '|' + d]; }
+    }
+    L.gymRem = rem; L.gymDur = dur;
+    closeSheet(); U.lfWeek = mon; U.lfView = 'week'; U.lfDay = null;
+    if (fd.get('cal') && calPending().n) await lifeCal(false); else await save();
+    renderLife(); toast(on.length ? `${on.length} ${on.length === 1 ? 'Training' : 'Trainings'} für KW ${kwOf(mon)} geplant` : `Keine Trainings in KW ${kwOf(mon)}`);
+  }
+}
+// Nach einem Training im Gym: geplantes Training von heute abhaken
+function lifeGymDone(t) {
+  if (!D.life) return;
+  const day = isoDay(t), o = occs(day).find(x => x.t.cat === 'train' && !x.done);
+  if (o) D.life.done[o.k] = Date.now();
+}
+function lifeToggle(k) {
+  const L = D.life;
+  if (L.done[k]) delete L.done[k]; else L.done[k] = Date.now();
+  save();
 }
 
 /* ---------- Ansicht: Training / Pläne ---------- */
@@ -419,7 +781,7 @@ VIEWS.training = () => {
     h += `</div>`;
   }
   h += `<div class="stack sec"><button class="btn blk lg" data-a="newPlan">${ico('plus')} Neuer Plan</button><button class="btn blk lg ghost" data-a="startFree">Freies Training ohne Plan starten</button></div>`;
-  return { title: 'Training', right: `<button class="btn ghost" data-a="toSport">${ico('sport')} Sport</button>`, html: h };
+  return { title: 'Training', right: modeSw('gym'), html: h };
 };
 
 VIEWS.plan = ({ id }) => {
@@ -1017,6 +1379,7 @@ async function finishWork() {
     items: a.items.map(it => { const e = getEx(it.exId) || {}; return { exId: it.exId, n: e.n, varId: it.varId, vn: varLabel(it.varId), eq: e.eq, g: e.g, ph: perHand(e), sets: it.sets.filter(x => x.done).map(x => ({ w: x.w ?? 0, r: x.r, h: !!x.h, p: x.h ? x.p : 0, at: x.at, ...(x.pr ? { pr: true } : {}) })) }; }).filter(i => i.sets.length) };
   U.summary = { id: s.id, changed: a.changed, planId: a.planId, dayId: a.dayId, dayName: a.name, flow: flowOf(a) };
   D.sessions.push(s); D.sessions.sort((x, y) => x.start - y.start);
+  lifeGymDone(s.start);
   D.active = null;
   await save();
   U.workOpen = false; $('#work').hidden = true;
@@ -1185,8 +1548,8 @@ const A = {
   exNext: () => { if (D.active.idx < D.active.items.length - 1) { D.active.idx++; save(); drawWork(); } },
   noop: () => { },
   pickMode: d => { U.mode = d.v; const el = $('#chooser'); if (el) el.hidden = true; U.stack = []; if (d.v === 'gym') U.tab = 'training'; render(); window.scrollTo(0, 0); if (d.v === 'sport') loadSport(); },
-  toSport: () => { U.mode = 'sport'; render(); window.scrollTo(0, 0); loadSport(); },
-  toGym: () => { U.mode = 'gym'; U.stack = []; U.tab = 'training'; render(); window.scrollTo(0, 0); },
+  toSport: () => { closeSheet(); U.mode = 'sport'; render(); window.scrollTo(0, 0); loadSport(); },
+  toGym: () => { closeSheet(); U.mode = 'gym'; U.stack = []; U.tab = 'training'; render(); window.scrollTo(0, 0); },
   sportF: d => { U.sportF = d.v; renderSport(); },
   subCal: () => { D.settings.sportSub = true; save(); setTimeout(() => { if (U.mode === 'sport') renderSport(); }, 800); },
   copyCal: async () => { const u = calUrl(); try { await navigator.clipboard.writeText(u); toast('Link kopiert'); } catch (e) { toast(u, { ms: 8000 }); } },
@@ -1216,6 +1579,30 @@ const A = {
   setOk: () => { const it = curItem(); it.sel = null; selSet(it); save(); drawWork(); },
   setDel: async () => { const it = curItem(), s = selSet(it); if (!s) return; if (s.done && !await ask('Satz löschen?', fmtSet(s), 'Löschen', true)) return; it.sets = it.sets.filter(x => x.id !== s.id); it.sel = null; save(); drawWork(); }
 };
+Object.assign(A, {
+  toLife: () => { closeSheet(); U.mode = 'life'; const el = $('#chooser'); if (el) el.hidden = true; render(); window.scrollTo(0, 0); },
+  lfView: d => { U.lfView = d.v; renderLife(); window.scrollTo(0, 0); },
+  lfWeek: d => { const today = isoDay(Date.now()); if (+d.n === 0) { U.lfWeek = monOf(today); U.lfDay = today; } else { U.lfWeek = addDays(U.lfWeek, 7 * +d.n); U.lfDay = null; } renderLife(); },
+  lfGo: d => { const b = $('#lfBoard'); if (!b) return; const i = +d.i, c = b.children[i]; b.scrollTo({ left: c.offsetLeft - b.children[0].offsetLeft, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); markDay(i); },
+  lfDone: d => { lifeToggle(d.k); if (d.close) closeSheet(); renderLife(); },
+  lfOpen: d => occSheet(d.k),
+  lfNew: d => lifeSheet(null, d.d ? { date: d.d } : {}),
+  lfEdit: d => { const t = D.life.tasks.find(x => x.id === d.id); if (t) { closeSheet(); lifeSheet(t); } },
+  lfIdea: d => { const x = LIDEAS[+d.i]; lifeSheet(null, { ...x, days: [...(x.days || [])] }); },
+  lfDel: async d => {
+    const L = D.life, t = L.tasks.find(x => x.id === d.id); if (!t) return;
+    if (!await ask('Aufgabe löschen?', t.cal ? 'Sie steht bereits im Kalender. Lösch den Eintrag dort bitte von Hand.' : (t.kind === 'repeat' ? 'Alle Wiederholungen werden entfernt.' : ''), 'Löschen', true)) return;
+    L.tasks = L.tasks.filter(x => x !== t);
+    for (const m of [L.done, L.skip]) for (const k of Object.keys(m)) if (k.startsWith(t.id + '|')) delete m[k];
+    await save(); closeSheet(); renderLife(); toast('Aufgabe gelöscht');
+  },
+  lfMove: d => { const t = D.life.tasks.find(x => x.id === d.id); if (!t) return; t.date = d.d; save(); closeSheet(); renderLife(); toast('Verschoben auf ' + dLong(d.d)); },
+  lfSkip: d => { D.life.skip[d.k] = 1; save(); closeSheet(); renderLife(); toast('Für dieses Mal ausgelassen'); },
+  lfPlan: d => planSheet(d.w),
+  lfCal: d => lifeCal(!!d.share, !!d.all),
+  lfPerm: async () => { try { await Notification.requestPermission(); } catch (e) { } lifeBadge(); renderLife(); },
+  lfClean: async () => { const L = D.life, today = isoDay(Date.now()), old = L.tasks.filter(t => t.kind === 'once' && t.date < today); if (!await ask('Vergangene Aufgaben entfernen?', `${old.length} einmalige ${old.length === 1 ? 'Aufgabe' : 'Aufgaben'} vor heute.`, 'Entfernen', true)) return; const ids = new Set(old.map(t => t.id)); L.tasks = L.tasks.filter(t => !ids.has(t.id)); for (const k of Object.keys(L.done)) if (ids.has(k.split('|')[0])) delete L.done[k]; await save(); renderLife(); }
+});
 const findDay = d => D.plans.find(x => x.id === d.p).days.find(x => x.id === d.d);
 
 const C = {
@@ -1237,6 +1624,11 @@ const C = {
   photo: async (v, d, el) => { const f = el.files && el.files[0]; if (!f) return; try { U.photos[d.key] = await resizeImage(f); await savePhotos(); toast('Foto gespeichert'); if (U.sheet) drawSheet(); render(); drawWork(); } catch (e) { toast(e.message); } },
   import: (v, d, el) => { const f = el.files && el.files[0]; if (f) importData(f); el.value = ''; }
 };
+Object.assign(C, {
+  lfPlanOn: (v, d, el) => { D.life.plan.on = el.checked; save(); renderLife(); },
+  lfPlanDay: v => { D.life.plan.day = +v; save(); renderLife(); },
+  lfPlanTime: v => { if (/^\d\d:\d\d$/.test(v)) { D.life.plan.time = v; save(); renderLife(); } }
+});
 function updHint() {
   const it = curItem(), s = selSet(it) || draftOf(it), el = $('.hinfo');
   if (el && s.h) el.textContent = s.w > 0 ? `${fmtN(s.w)} kg Basisgewicht · ${fmtN(ecc(s.w, s.done ? s.p : D.settings.hyp))} kg beim Zurückführen` : '';
@@ -1264,6 +1656,7 @@ document.addEventListener('keydown', ev => {
   else if (ev.key === 'Escape' && U.sheet) closeSheet();
 });
 document.addEventListener('focusout', ev => { if (ev.target.id === 'inW' || ev.target.id === 'inR') setTimeout(() => { if (!document.activeElement || !['inW', 'inR'].includes(document.activeElement.id)) drawWork(); }, 0); });
+document.addEventListener('submit', ev => { if (ev.target.id === 'lifeForm' || ev.target.id === 'planForm') { ev.preventDefault(); lifeSubmit(ev.target); } });
 document.addEventListener('submit', async ev => {
   ev.preventDefault();
   const f = ev.target, fd = Object.fromEntries(new FormData(f)), id = f.dataset.id;
@@ -1322,6 +1715,8 @@ document.addEventListener('visibilitychange', () => {
 });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && D) save(); else if (D && D.active) { for (const el of document.querySelectorAll('[data-tm]')) el.textContent = fmtClock(Date.now() - D.active.start); } });
 window.addEventListener('pagehide', () => { if (D) save(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && D) { lifeTick(); if (U.mode === 'life' && !U.sheet) renderLife(); } });
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.type === 'open' && D && !D.active) { U.mode = 'life'; const el = $('#chooser'); if (el) el.hidden = true; closeSheet(); render(); } });
 
 function applyTheme() {
   const t = (D && D.settings.theme) || 'auto', root = document.documentElement;
