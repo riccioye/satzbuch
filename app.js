@@ -3,7 +3,7 @@
 'use strict';
 {
 const { GROUPS, EQUIP, EX, DEV, SAMPLE, PHOTO } = window.SB_DATA;
-const VERSION = '3.2.0';
+const VERSION = '3.2.1';
 const DAY = 864e5;
 
 /* ---------- Hilfsfunktionen ---------- */
@@ -113,6 +113,14 @@ function migrate(d) {
     d.plans = d.plans.filter(p => p.name !== SAMPLE.oldName);
     if (!d.plans.some(p => SAMPLE.plans.some(x => x.name === p.name))) d.plans.push(...samplePlans());
     if ((d.settings.weekGoal || 3) === 3) d.settings.weekGoal = 4;
+  }
+  if (pv < 6) { // v6: je eine Übung mehr (Butterfly, Trizeps-Seil, Arm Curl, Seitheben Gym80); eigene Änderungen am Plan bleiben
+    for (const pl of SAMPLE.plans) for (const sd of pl.days) {
+      const day = d.plans.filter(p => p.name === pl.name).flatMap(p => p.days).find(x => x.name === sd.name);
+      if (!day) continue;
+      const add = sd.items[sd.items.length - 1];
+      if (!day.items.some(i => i.exId === add.exId && i.varId === add.varId)) day.items.push({ id: uid(), ...add });
+    }
   }
   if (pv < SAMPLE.planV) d.planV = SAMPLE.planV;
   return d;

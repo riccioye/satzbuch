@@ -38,6 +38,7 @@ Der Sport-Bereich zeigt kommende Spiele: Champions League (alle Spiele), Real Ma
 - **Push/Pull, 4× pro Woche** ersetzt den Ganzkörperplan: Plan «Push» (Push A Mo, Push B Do) und «Pull» (Pull A Di, Pull B Sa). Migration v5 entfernt «Mein Plan», alle Trainings und Werte pro Übung bleiben. Wochenziel 4.
 - Supersätze (B1/B2, C1/C2) mit 45 s Pause zwischen den Partnern, Hinweise pro Übung im Plan (bearbeitbar) und im Training.
 - Neue Übungen: Schrägbank-Kurzhantelcurls, Bayesian Curl (Kabel).
+- 3.2.1 (Migration v6): je eine Übung mehr am Ende jedes Tages: Push A Butterfly (Technogym Pectoral), Push B Trizeps-Pushdown am Seil, Pull A Bizepscurl (Gym80), Pull B Seitheben (Gym80).
 
 ## Neu in 3.1
 

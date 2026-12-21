@@ -145,7 +145,7 @@ window.SB_DATA = (function () {
   // Arbeitssätze mit 1–2 Wdh. Reserve, letzter Satz bis 0–1 Wdh. Reserve (Kniebeuge und RDL nie bis zum Versagen).
   // Supersätze: B1/B2 und C1/C2 abwechselnd, ca. 60–90 s Pause nach jedem Paar.
   const SAMPLE = {
-    planV: 5,
+    planV: 6,
     oldName: 'Mein Plan',
     plans: [
       { name: 'Push', days: [
@@ -155,14 +155,16 @@ window.SB_DATA = (function () {
           P('schraegbank_kh', null, 2, 8, 12, 45, 'Supersatz mit Seitheben: abwechselnd, ca. 60–90 s Pause nach jedem Paar.'),
           P('seitheben_kh', null, 3, 12, 20, 45, 'Supersatz mit Schrägbankdrücken. Leicht nach vorne gelehnt, kontrolliert ablassen. Alternative: am Kabel.'),
           P('trizeps_ueberkopf_kz', null, 2, 10, 15, 45, 'Supersatz mit Beinstrecker. Über Kopf dehnt den langen Kopf: mehr Wachstum als Pushdowns.'),
-          P('beinstrecker', 'tg_legextension', 2, 10, 15, 45, 'Supersatz mit Trizepsstrecken. Letzter Satz bis knapp ans Versagen.')] },
+          P('beinstrecker', 'tg_legextension', 2, 10, 15, 45, 'Supersatz mit Trizepsstrecken. Letzter Satz bis knapp ans Versagen.'),
+          P('butterfly_ma', 'tg_pectoral', 2, 10, 15, 90, 'Brust in der Dehnung: Ellbogen leicht gebeugt, weit öffnen, langsam zurück.')] },
         { name: 'Push B', items: [
           P('beinpresse', 'tg_legpress', 3, 8, 12, 120, 'Tief gehen, Gesäss bleibt am Polster. Alternative: Bulgarische Split Squats.'),
           P('schulterdr_kh', null, 3, 8, 12, 120, 'Sitzend, 1 Aufwärmsatz.'),
           P('dips', null, 3, 8, 12, 45, 'Supersatz mit Wadenheben: abwechselnd, leicht nach vorne lehnen. Alternative: Brustpresse (Maschine).'),
           P('waden_steh', null, 3, 10, 15, 45, 'Supersatz mit Dips. Stehend, unten 1 s Pause in der Dehnung.'),
           P('kabelcross_hoch', null, 2, 12, 15, 45, 'Supersatz mit Seitheben am Kabel. Weite Dehnung, langsam zurück.'),
-          P('seitheben_kz_einarmig', null, 2, 12, 20, 45, 'Supersatz mit Kabel-Fliegenden. Einarmig, Kabel hinter dem Körper.')] }
+          P('seitheben_kz_einarmig', null, 2, 12, 20, 45, 'Supersatz mit Kabel-Fliegenden. Einarmig, Kabel hinter dem Körper.'),
+          P('trizeps_kz_seil', null, 2, 10, 15, 75, 'Ellbogen am Körper, Seil unten auseinanderziehen, oben kontrolliert zurück.')] }
       ] },
       { name: 'Pull', days: [
         { name: 'Pull A', items: [
@@ -171,14 +173,16 @@ window.SB_DATA = (function () {
           P('rudern_ma', 'tg_lowrow', 3, 8, 12, 45, 'Supersatz mit Beinbeuger: abwechselnd, Brust stabil am Polster.'),
           P('beinbeuger_sitz', 'tg_legcurl', 2, 10, 15, 45, 'Supersatz mit Rudern. Sitzend statt liegend: Beinbeuger wachsen stärker.'),
           P('curl_schraeg_kh', null, 2, 10, 15, 45, 'Supersatz mit Reverse Flys. Arme hängen hinter dem Körper, unten ganz strecken.'),
-          P('reverse_fly_ma', 'tg_reversefly', 2, 15, 20, 45, 'Supersatz mit Schrägbankcurls. Hintere Schulter, gut für die Haltung. Alternative: Face Pulls.')] },
+          P('reverse_fly_ma', 'tg_reversefly', 2, 15, 20, 45, 'Supersatz mit Schrägbankcurls. Hintere Schulter, gut für die Haltung. Alternative: Face Pulls.'),
+          P('bizeps_ma', 'g80_armcurl', 3, 10, 12, 90, 'Ohne Schwung, oben kurz anspannen, langsam ablassen.')] },
         { name: 'Pull B', items: [
           P('hipthrust', null, 3, 8, 12, 120, 'Oben 1 s halten. Alternative: Rückenstrecker (45°-Hyperextension).'),
           P('latzug_kz_eng', null, 3, 8, 12, 120, 'Enger, neutraler Griff. Ellbogen Richtung Hüfte ziehen.'),
           P('rudern_kz_eng', null, 3, 10, 12, 45, 'Supersatz mit Beinbeuger: abwechselnd, Schulterblätter zusammen.'),
           P('beinbeuger_sitz', 'tg_legcurl', 2, 10, 15, 45, 'Supersatz mit Kabelrudern. Wie am Dienstag, Gewicht steigern.'),
           P('bayesian_curl', null, 2, 10, 15, 45, 'Supersatz mit Reverse Flys. Bizeps in der Dehnung belasten.'),
-          P('reverse_fly_ma', 'tg_reversefly', 2, 15, 20, 45, 'Supersatz mit Bayesian Curl. Leichtes Gewicht, sauber.')] }
+          P('reverse_fly_ma', 'tg_reversefly', 2, 15, 20, 45, 'Supersatz mit Bayesian Curl. Leichtes Gewicht, sauber.'),
+          P('seitheben_ma', 'g80_seitheben', 3, 12, 20, 75, 'Schultern unten lassen, bis Schulterhöhe heben, kontrolliert ablassen.')] }
       ] }
     ]
   };
