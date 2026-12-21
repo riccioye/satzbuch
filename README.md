@@ -33,6 +33,12 @@ Der Sport-Bereich zeigt kommende Spiele: Champions League (alle Spiele), Real Ma
 - **Bereichs-Einstellungen:** Gym (Wochenziel, Pausen-Signalton, Hypertrophie, Gewichtsschritte), Sport (Kalender-Abo, angezeigte Wettbewerbe), Life (Wochenplanung, Apple-Kalender).
 - **Mitteilungen:** alle eingetroffenen Push-Mitteilungen (der Service Worker legt sie in IndexedDB unter `inbox` ab). Antippen schaltet gelesen/ungelesen, «Alle gelesen» setzt den Zähler am App-Symbol zurück.
 
+## Neu in 3.2
+
+- **Push/Pull, 4× pro Woche** ersetzt den Ganzkörperplan: Plan «Push» (Push A Mo, Push B Do) und «Pull» (Pull A Di, Pull B Sa). Migration v5 entfernt «Mein Plan», alle Trainings und Werte pro Übung bleiben. Wochenziel 4.
+- Supersätze (B1/B2, C1/C2) mit 45 s Pause zwischen den Partnern, Hinweise pro Übung im Plan (bearbeitbar) und im Training.
+- Neue Übungen: Schrägbank-Kurzhantelcurls, Bayesian Curl (Kabel).
+
 ## Neu in 3.1
 
 - **Scheibenrechner:** bei Langhantel-Übungen und bei Geräten, die unter Übungen → Geräte als «mit Scheiben beladen» markiert sind (mit Grundgewicht). Zeigt pro Seite, welche Scheiben drauf müssen; Stange und vorhandene Scheiben unter Gym → Einstellungen.

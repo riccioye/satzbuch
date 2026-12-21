@@ -3,7 +3,7 @@
 'use strict';
 {
 const { GROUPS, EQUIP, EX, DEV, SAMPLE, PHOTO } = window.SB_DATA;
-const VERSION = '3.1.1';
+const VERSION = '3.2.0';
 const DAY = 864e5;
 
 /* ---------- Hilfsfunktionen ---------- */
@@ -77,11 +77,11 @@ const KV = {
 let D = null; // persistente Daten
 const U = { mode: 'gym', tab: 'training', stack: [], lib: { q: '', g: '', e: '' }, dash: { p: '1m', from: '', to: '', sel: 'all', rate: 'w' }, photos: {}, charts: {}, sheet: null, workOpen: false, exKey: {} };
 
-function samplePlan() {
-  return { id: uid(), name: SAMPLE.name, days: SAMPLE.days.map(d => ({ id: uid(), name: d.name, items: d.items.map(i => ({ id: uid(), ...i })) })) };
+function samplePlans() {
+  return SAMPLE.plans.map(pl => ({ id: uid(), name: pl.name, days: pl.days.map(d => ({ id: uid(), name: d.name, items: d.items.map(i => ({ id: uid(), ...i })) })) }));
 }
 function fresh() {
-  return { v: 1, created: Date.now(), settings: { hyp: 20, step: { ma: 2.5, kz: 1.25, kh: 1, lh: 2.5, kg: 1 }, weekGoal: 3, sound: true, theme: 'auto', plates: { bar: 20, have: [25, 20, 15, 10, 5, 2.5, 1.25] }, sportPush: { comps: [], lead: 30 }, review: true }, exo: {}, setup: {}, cex: [], devo: {}, cdev: [], plans: [samplePlan()], planV: SAMPLE.planV, sessions: [], weights: [], active: null, lastExport: null, life: lifeFresh() };
+  return { v: 1, created: Date.now(), settings: { hyp: 20, step: { ma: 2.5, kz: 1.25, kh: 1, lh: 2.5, kg: 1 }, weekGoal: 4, sound: true, theme: 'auto', plates: { bar: 20, have: [25, 20, 15, 10, 5, 2.5, 1.25] }, sportPush: { comps: [], lead: 30 }, review: true }, exo: {}, setup: {}, cex: [], devo: {}, cdev: [], plans: samplePlans(), planV: SAMPLE.planV, sessions: [], weights: [], active: null, lastExport: null, life: lifeFresh() };
 }
 function migrate(d) {
   const pv = (d && d.planV) || 1;
@@ -95,12 +95,10 @@ function migrate(d) {
   for (const k of ['cex', 'cdev', 'plans', 'sessions', 'weights']) d[k] = Array.isArray(d[k]) ? d[k] : [];
   d.sessions.sort((a, b) => a.start - b.start);
   { const lf = lifeFresh(), L = Object.assign(lf, d.life || {}); L.plan = Object.assign(lifeFresh().plan, L.plan || {}); for (const k of ['done', 'skip']) if (!L[k] || typeof L[k] !== 'object') L[k] = {}; L.tasks = Array.isArray(L.tasks) ? L.tasks.filter(t => t && t.id && t.title) : []; d.life = L; }
-  // Einmalig: alte Beispielpläne entfernen und den persönlichen Plan anlegen (Verlauf bleibt unverändert)
-  if (pv < 2) {
-    d.plans = d.plans.filter(p => p.name !== 'Beispielplan');
-    if (!d.plans.some(p => p.name === SAMPLE.name)) d.plans.unshift(samplePlan());
-  } else {
-    const mine = d.plans.filter(p => p.name === SAMPLE.name).flatMap(p => p.days).flatMap(day => day.items);
+  // Einmalig: alte Beispielpläne entfernen (Verlauf bleibt unverändert)
+  if (pv < 2) d.plans = d.plans.filter(p => p.name !== 'Beispielplan');
+  else {
+    const mine = d.plans.filter(p => p.name === SAMPLE.oldName).flatMap(p => p.days).flatMap(day => day.items);
     if (pv < 3) // v3: Seitheben und Bizepscurl an den Gym80-Maschinen
       for (const it of mine) {
         if (it.exId === 'seitheben_kz_einarmig') { it.exId = 'seitheben_ma'; it.varId = 'g80_seitheben'; }
@@ -110,6 +108,11 @@ function migrate(d) {
       const sets = { seitheben_ma: 4, beinpresse: 4, beinstrecker: 3, beinbeuger_sitz: 3 };
       for (const it of mine) if (sets[it.exId] && (it.sets || 0) < sets[it.exId]) it.sets = sets[it.exId];
     }
+  }
+  if (pv < 5) { // v5: Push/Pull (4× pro Woche) ersetzt den Ganzkörperplan; alle Trainingsdaten bleiben
+    d.plans = d.plans.filter(p => p.name !== SAMPLE.oldName);
+    if (!d.plans.some(p => SAMPLE.plans.some(x => x.name === p.name))) d.plans.push(...samplePlans());
+    if ((d.settings.weekGoal || 3) === 3) d.settings.weekGoal = 4;
   }
   if (pv < SAMPLE.planV) d.planV = SAMPLE.planV;
   return d;
@@ -1158,6 +1161,7 @@ VIEWS.plan = ({ id }) => {
           <div class="nf"><span class="nl">Wiederholungen</span><div class="rng"><input inputmode="numeric" data-c="itemNum" data-k="rmin" ${I} value="${it.rmin ?? ''}" placeholder="–" aria-label="Wiederholungen von"><span>bis</span><input inputmode="numeric" data-c="itemNum" data-k="rmax" ${I} value="${it.rmax ?? ''}" placeholder="–" aria-label="Wiederholungen bis"></div></div>
         </div>
         <div class="pit-rest"><span class="nl">Pause zwischen Sätzen</span><div class="mini"><button data-a="itemStep" ${I} data-k="rest" data-n="-1" aria-label="15 Sekunden kürzer">−</button><b>${fmtRest(it.rest || restDefault(it.exId))}</b><button data-a="itemStep" ${I} data-k="rest" data-n="1" aria-label="15 Sekunden länger">+</button></div></div>
+        <label class="pit-note"><span class="nl">Hinweis</span><input class="inp" data-c="itemNote" ${I} value="${esc(it.note || '')}" placeholder="optional, z. B. Supersatz mit …" autocomplete="off" enterkeyhint="done"></label>
         <div class="pit-act"><button class="act" data-a="itemMove" ${I} data-dir="-1" ${ii === 0 ? 'disabled' : ''}>${ico('up')}<span>Hoch</span></button><button class="act" data-a="itemMove" ${I} data-dir="1" ${ii === d.items.length - 1 ? 'disabled' : ''}>${ico('down')}<span>Runter</span></button><button class="act" data-a="itemReplace" ${I}>${ico('swap')}<span>Ersetzen</span></button><button class="act dng" data-a="itemDel" ${I}>${ico('x')}<span>Entfernen</span></button></div></li>`;
     });
     h += `</ol>${d.items.length ? '' : '<div class="card empty">Noch keine Übungen. Füge die erste hinzu.</div>'}
@@ -1530,7 +1534,7 @@ async function startTraining(planId, dayId) {
   if (D.active) { if (!await ask('Es läuft bereits ein Training', 'Möchtest du das laufende Training fortsetzen?', 'Fortsetzen', false)) return; openWork(); return; }
   const p = D.plans.find(x => x.id === planId), d = p && p.days.find(x => x.id === dayId);
   D.active = { id: uid(), planId: p ? p.id : null, dayId: d ? d.id : null, planName: p ? p.name : '', name: d ? d.name : 'Freies Training', start: Date.now(), idx: 0, changed: false,
-    items: d ? d.items.filter(i => getEx(i.exId)).map(i => mkItem(i.exId, i.varId, { sets: i.sets, rmin: i.rmin, rmax: i.rmax, rest: i.rest })) : [] };
+    items: d ? d.items.filter(i => getEx(i.exId)).map(i => mkItem(i.exId, i.varId, { sets: i.sets, rmin: i.rmin, rmax: i.rmax, rest: i.rest, note: i.note || '' })) : [] };
   await save();
   openWork();
   if (!d) pickExercise('Übung hinzufügen', addItem);
@@ -1666,6 +1670,7 @@ function drawWork() {
     <div class="wname"><h2>${esc(e.n)}</h2><span class="pos">${a.idx + 1} / ${a.items.length}</span><button class="iconbtn sf" style="width:40px;height:40px" data-a="details" aria-label="Details">${ico('info')}</button></div>
     ${vids.length > 1 ? `<div class="vars" role="group" aria-label="Gerät wählen">${vids.map(v => { const d = getDev(v); return `<button class="vbtn" data-a="switchVar" data-v="${v}" aria-pressed="${v === it.varId}">${d && d.brand === 'Gym80' && d.number ? `Gym80 <span class="badge num">${esc(d.number)}</span>` : esc(devLabel(d))}${v !== it.varId && v !== vids[0] ? '' : ''}</button>`; }).join('')}</div>` : (it.varId !== 'std' ? `<div class="xs mut" style="margin-top:4px">${esc(varLabel(it.varId))}</div>` : '')}
     <div class="goal"><b>Ziel</b> ${esc(gd.goal)} · Pause ${fmtRest(it.rest || restDefault(it.exId))}</div>
+    ${it.t && it.t.note ? `<div class="wnote">${ico('info')}<span>${esc(it.t.note)}</span></div>` : ''}
     <button class="setup${D.setup[setupKey(it)] ? '' : ' empty'}" data-a="setupEdit">${ico('edit')}<span>${D.setup[setupKey(it)] ? esc(D.setup[setupKey(it)]) : 'Einstellung am Gerät notieren (Sitz, Lehne …)'}</span></button>
     ${last}
     <div class="wsets" aria-label="Sätze">${chips}</div>
@@ -1790,7 +1795,7 @@ function flowOf(a) {
   for (const it of a.items) {
     const prev = out[out.length - 1];
     if (prev && prev.exId === it.exId) { prev.varId = it.varId; prev.sets += it.sets.length; continue; }
-    out.push({ exId: it.exId, varId: it.varId, sets: it.sets.length, rmin: it.t?.rmin ?? null, rmax: it.t?.rmax ?? null, rest: it.rest || null });
+    out.push({ exId: it.exId, varId: it.varId, sets: it.sets.length, rmin: it.t?.rmin ?? null, rmax: it.t?.rmax ?? null, rest: it.rest || null, note: it.t?.note || '' });
   }
   return out;
 }
@@ -2041,6 +2046,7 @@ const C = {
   planName: (v, d) => { D.plans.find(p => p.id === d.id).name = v; saveSoon(); },
   dayName: (v, d) => { findDay(d).name = v; saveSoon(); },
   itemVar: (v, d) => { findDay(d).items.find(x => x.id === d.i).varId = v; save(); },
+  itemNote: (v, d) => { findDay(d).items.find(x => x.id === d.i).note = v.trim(); save(); },
   itemNum: (v, d) => { const n = num(v); findDay(d).items.find(x => x.id === d.i)[d.k] = n == null ? null : Math.round(n); saveSoon(); },
   gainSel: v => { U.dash.sel = v; render(); },
   dFrom: v => { U.dash.from = v; render(); }, dTo: v => { U.dash.to = v; render(); },

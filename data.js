@@ -64,6 +64,8 @@ window.SB_DATA = (function () {
     X('curl_kh', 'Bizepscurls (Kurzhanteln)', 'dumbbell curl, biceps curl, bicep curl', 'bizeps', 'Bizeps, Unterarmbeuger', 'kh', 'curl', 'Ellbogen am Körper, Hanteln ohne Schwung hochcurlen, langsam senken.'),
     X('hammer_kh', 'Hammercurls', 'hammer curl, neutral grip curl', 'bizeps', 'Oberarmmuskel, Unterarm (Brachioradialis), Bizeps', 'kh', 'curl', 'Neutraler Griff (Daumen oben), Ellbogen ruhig.'),
     X('curl_lh', 'Langhantelcurls (Lang-/SZ-Stange)', 'barbell curl, ez bar curl', 'bizeps', 'Bizeps, Unterarmbeuger', 'lh', 'curl', 'Schulterbreit greifen, Ellbogen fixiert, nicht mit dem Rücken schwingen.'),
+    X('curl_schraeg_kh', 'Schrägbank-Kurzhantelcurls', 'incline dumbbell curl, incline curl', 'bizeps', 'Bizeps (vor allem langer Kopf)', 'kh', 'curl', 'Bank auf 45–60°, Arme hängen hinter dem Körper. Ohne Schwung hochcurlen, unten ganz strecken.'),
+    X('bayesian_curl', 'Bayesian Curl (Kabel)', 'bayesian curl, behind the body cable curl', 'bizeps', 'Bizeps (vor allem langer Kopf)', 'kz', 'curl', 'Einarmig, Rolle unten, Rücken zum Kabelzug. Arm hinter dem Körper, aus der Dehnung hochcurlen.'),
     X('curl_kz', 'Bizepscurls am Kabel', 'cable curl, cable biceps curl', 'bizeps', 'Bizeps', 'kz', 'curl', 'Rolle unten, Stange oder Seil hochcurlen, oben kurz anspannen.'),
     X('curl_kz_einarmig', 'Bizepscurls am Kabel, einarmig', 'single arm cable curl, one arm cable curl', 'bizeps', 'Bizeps', 'kz', 'curl', 'Ein Arm, Ellbogen fixiert. Seiten wechseln.', { uni: 1 }),
     X('bizeps_ma', 'Bizepscurl-Maschine', 'biceps curl machine, preacher curl machine', 'bizeps', 'Bizeps', 'ma', 'preacher', 'Oberarme flach auf dem Polster, Drehachse auf Ellbogenhöhe. Kontrolliert curlen.'),
@@ -138,29 +140,49 @@ window.SB_DATA = (function () {
     D('g80_armcurl', 'Gym80', 'Bizepscurl', '', 'bizeps_ma', 0)
   ];
 
-  const P = (exId, varId, sets, rmin, rmax) => ({ exId, varId: varId || 'std', sets, rmin, rmax });
-  // Persönlicher Ganzkörperplan mit Oberkörper-Fokus (Reihenfolge: gross vor klein, Druck und Zug im Wechsel,
-  // Seitheben erst nach der Schulterpresse, Arme und Beinisolation am Schluss).
+  const P = (exId, varId, sets, rmin, rmax, rest, note) => ({ exId, varId: varId || 'std', sets, rmin, rmax, rest: rest || null, note: note || '' });
+  // Push/Pull, 4× pro Woche: Mo Push A · Di Pull A · Do Push B · Sa Pull B.
+  // Arbeitssätze mit 1–2 Wdh. Reserve, letzter Satz bis 0–1 Wdh. Reserve (Kniebeuge und RDL nie bis zum Versagen).
+  // Supersätze: B1/B2 und C1/C2 abwechselnd, ca. 60–90 s Pause nach jedem Paar.
   const SAMPLE = {
-    name: 'Mein Plan',
-    planV: 4,
-    days: [
-      { name: 'Ganzkörper', items: [
-        P('beinpresse', 'tg_legpress', 4, 8, 12),
-        P('brustpresse_ma', 'tg_chestpress', 3, 6, 10),
-        P('latzug_ma', 'tg_vertical', 3, 8, 12),
-        P('schulterpresse_ma', 'tg_shoulderpress', 3, 8, 12),
-        P('rudern_ma', 'tg_lowrow', 3, 8, 12),
-        P('butterfly_ma', 'tg_pectoral', 2, 10, 15),
-        P('seitheben_ma', 'g80_seitheben', 4, 12, 15),
-        P('reverse_fly_ma', 'tg_reversefly', 2, 12, 15),
-        P('bizeps_ma', 'g80_armcurl', 3, 10, 12),
-        P('trizeps_kz_seil', null, 3, 10, 12),
-        P('beinstrecker', 'tg_legextension', 3, 10, 15),
-        P('beinbeuger_sitz', 'tg_legcurl', 3, 10, 15)] }
+    planV: 5,
+    oldName: 'Mein Plan',
+    plans: [
+      { name: 'Push', days: [
+        { name: 'Push A', items: [
+          P('kniebeuge', null, 3, 6, 8, 150, '1–2 Aufwärmsätze, volle Tiefe, nie bis zum Versagen. Alternative: Hackenschmidt-Kniebeuge.'),
+          P('bankdruecken_lh', null, 3, 6, 10, 120, '1 Aufwärmsatz reicht, die Beine sind schon warm.'),
+          P('schraegbank_kh', null, 2, 8, 12, 45, 'Supersatz mit Seitheben: abwechselnd, ca. 60–90 s Pause nach jedem Paar.'),
+          P('seitheben_kh', null, 3, 12, 20, 45, 'Supersatz mit Schrägbankdrücken. Leicht nach vorne gelehnt, kontrolliert ablassen. Alternative: am Kabel.'),
+          P('trizeps_ueberkopf_kz', null, 2, 10, 15, 45, 'Supersatz mit Beinstrecker. Über Kopf dehnt den langen Kopf: mehr Wachstum als Pushdowns.'),
+          P('beinstrecker', 'tg_legextension', 2, 10, 15, 45, 'Supersatz mit Trizepsstrecken. Letzter Satz bis knapp ans Versagen.')] },
+        { name: 'Push B', items: [
+          P('beinpresse', 'tg_legpress', 3, 8, 12, 120, 'Tief gehen, Gesäss bleibt am Polster. Alternative: Bulgarische Split Squats.'),
+          P('schulterdr_kh', null, 3, 8, 12, 120, 'Sitzend, 1 Aufwärmsatz.'),
+          P('dips', null, 3, 8, 12, 45, 'Supersatz mit Wadenheben: abwechselnd, leicht nach vorne lehnen. Alternative: Brustpresse (Maschine).'),
+          P('waden_steh', null, 3, 10, 15, 45, 'Supersatz mit Dips. Stehend, unten 1 s Pause in der Dehnung.'),
+          P('kabelcross_hoch', null, 2, 12, 15, 45, 'Supersatz mit Seitheben am Kabel. Weite Dehnung, langsam zurück.'),
+          P('seitheben_kz_einarmig', null, 2, 12, 20, 45, 'Supersatz mit Kabel-Fliegenden. Einarmig, Kabel hinter dem Körper.')] }
+      ] },
+      { name: 'Pull', days: [
+        { name: 'Pull A', items: [
+          P('rdl_lh', null, 3, 6, 10, 150, 'Hüfte nach hinten, Rücken neutral, Dehnung im Beinbeuger. Nie bis zum Versagen.'),
+          P('klimmzug', null, 3, 6, 12, 120, 'Volle Streckung unten. Alternative: Latzug.'),
+          P('rudern_ma', 'tg_lowrow', 3, 8, 12, 45, 'Supersatz mit Beinbeuger: abwechselnd, Brust stabil am Polster.'),
+          P('beinbeuger_sitz', 'tg_legcurl', 2, 10, 15, 45, 'Supersatz mit Rudern. Sitzend statt liegend: Beinbeuger wachsen stärker.'),
+          P('curl_schraeg_kh', null, 2, 10, 15, 45, 'Supersatz mit Reverse Flys. Arme hängen hinter dem Körper, unten ganz strecken.'),
+          P('reverse_fly_ma', 'tg_reversefly', 2, 15, 20, 45, 'Supersatz mit Schrägbankcurls. Hintere Schulter, gut für die Haltung. Alternative: Face Pulls.')] },
+        { name: 'Pull B', items: [
+          P('hipthrust', null, 3, 8, 12, 120, 'Oben 1 s halten. Alternative: Rückenstrecker (45°-Hyperextension).'),
+          P('latzug_kz_eng', null, 3, 8, 12, 120, 'Enger, neutraler Griff. Ellbogen Richtung Hüfte ziehen.'),
+          P('rudern_kz_eng', null, 3, 10, 12, 45, 'Supersatz mit Beinbeuger: abwechselnd, Schulterblätter zusammen.'),
+          P('beinbeuger_sitz', 'tg_legcurl', 2, 10, 15, 45, 'Supersatz mit Kabelrudern. Wie am Dienstag, Gewicht steigern.'),
+          P('bayesian_curl', null, 2, 10, 15, 45, 'Supersatz mit Reverse Flys. Bizeps in der Dehnung belasten.'),
+          P('reverse_fly_ma', 'tg_reversefly', 2, 15, 20, 45, 'Supersatz mit Bayesian Curl. Leichtes Gewicht, sauber.')] }
+      ] }
     ]
   };
   // Fotos: Free Exercise DB (github.com/yuhonas/free-exercise-db), gemeinfrei (Unlicense). sim = ähnliche, nicht identische Übung.
-  const PHOTO = {"brustpresse_ma":["Leverage_Chest_Press",0],"butterfly_ma":["Butterfly",0],"bankdruecken_lh":["Barbell_Bench_Press_-_Medium_Grip",0],"bankdruecken_kh":["Dumbbell_Bench_Press",0],"schraegbank_lh":["Barbell_Incline_Bench_Press_-_Medium_Grip",0],"schraegbank_kh":["Incline_Dumbbell_Press",0],"fliegende_kh":["Dumbbell_Flyes",0],"kabelcross_hoch":["Cable_Crossover",0],"kabelcross_tief":["Low_Cable_Crossover",0],"bank_multipresse":["Smith_Machine_Bench_Press",0],"liegestuetz":["Pushups",0],"dips":["Dips_-_Chest_Version",0],"latzug_ma":["Wide-Grip_Lat_Pulldown",1],"latzug_kz_breit":["Wide-Grip_Lat_Pulldown",0],"latzug_kz_eng":["V-Bar_Pulldown",0],"latzug_untergriff":["Underhand_Cable_Pulldowns",0],"latzug_einarmig":["One_Arm_Lat_Pulldown",0],"rudern_ma":["Leverage_Iso_Row",0],"rudern_kz_eng":["Seated_Cable_Rows",0],"rudern_kz_breit":["Seated_Cable_Rows",1],"rudern_kz_einarmig":["Seated_One-arm_Cable_Pulley_Rows",0],"rudern_lh":["Bent_Over_Barbell_Row",0],"rudern_kh":["One-Arm_Dumbbell_Row",0],"tbar":["T-Bar_Row_with_Handle",0],"klimmzug":["Pullups",0],"klimmzug_assist":["Band_Assisted_Pull-Up",1],"ueberzug_kz":["Straight-Arm_Pulldown",0],"shrugs_kh":["Dumbbell_Shrug",0],"kreuzheben":["Barbell_Deadlift",0],"rueckenstrecker":["Hyperextensions_Back_Extensions",0],"rueckenstrecker_ma":["Hyperextensions_Back_Extensions",1],"schulterpresse_ma":["Leverage_Shoulder_Press",0],"schulterdr_kh":["Dumbbell_Shoulder_Press",0],"schulterdr_lh":["Standing_Military_Press",0],"arnold":["Arnold_Dumbbell_Press",0],"seitheben_kh":["Side_Lateral_Raise",0],"seitheben_kz_einarmig":["Standing_Low-Pulley_Deltoid_Raise",0],"seitheben_kz_beidseitig":["Cable_Seated_Lateral_Raise",0],"seitheben_ma":["Side_Lateral_Raise",1],"frontheben_kh":["Front_Dumbbell_Raise",0],"reverse_fly_ma":["Reverse_Machine_Flyes",0],"reverse_fly_kz":["Cable_Rear_Delt_Fly",0],"reverse_fly_kh":["Seated_Bent-Over_Rear_Delt_Raise",0],"facepull":["Face_Pull",0],"aufrecht_rudern":["Upright_Cable_Row",0],"curl_kh":["Dumbbell_Bicep_Curl",0],"hammer_kh":["Hammer_Curls",0],"curl_lh":["Barbell_Curl",0],"curl_kz":["Standing_Biceps_Cable_Curl",0],"curl_kz_einarmig":["Standing_One-Arm_Cable_Curl",0],"bizeps_ma":["Machine_Bicep_Curl",0],"scottcurl":["Preacher_Curl",0],"konzentrationscurl":["Concentration_Curls",0],"trizeps_kz_stange":["Triceps_Pushdown",0],"trizeps_kz_seil":["Triceps_Pushdown_-_Rope_Attachment",0],"trizeps_kz_einarmig":["Triceps_Pushdown",1],"trizeps_ueberkopf_kz":["Cable_Rope_Overhead_Triceps_Extension",0],"trizeps_ueberkopf_kh":["Dumbbell_One-Arm_Triceps_Extension",0],"stirndruecken":["EZ-Bar_Skullcrusher",0],"trizeps_ma":["Dip_Machine",0],"enges_bank":["Close-Grip_Barbell_Bench_Press",0],"beinpresse":["Leg_Press",0],"beinstrecker":["Leg_Extensions",0],"beinbeuger_sitz":["Seated_Leg_Curl",0],"beinbeuger_lieg":["Lying_Leg_Curls",0],"kniebeuge":["Barbell_Squat",0],"goblet":["Goblet_Squat",0],"kniebeuge_mp":["Smith_Machine_Squat",0],"hackenschmidt":["Hack_Squat",0],"ausfall_kh":["Dumbbell_Lunges",0],"bulgarian":["Split_Squat_with_Dumbbells",0],"rdl_lh":["Romanian_Deadlift",0],"rdl_kh":["Stiff-Legged_Dumbbell_Deadlift",0],"hipthrust":["Barbell_Hip_Thrust",0],"hipthrust_ma":["Barbell_Hip_Thrust",1],"kickback_kz":["One-Legged_Cable_Kickback",0],"abduktor_ma":["Thigh_Abductor",0],"adduktor_ma":["Thigh_Adductor",0],"abduktion_kz":["Thigh_Abductor",1],"waden_steh":["Standing_Calf_Raises",0],"waden_sitz":["Seated_Calf_Raise",0],"waden_beinpresse":["Calf_Press_On_The_Leg_Press_Machine",0],"waden_kg":["Standing_Calf_Raises",1],"bauch_ma":["Ab_Crunch_Machine",0],"crunch":["Crunches",0],"kabelcrunch":["Cable_Crunch",0],"beinheben":["Hanging_Leg_Raise",0],"plank":["Plank",0]};
+  const PHOTO = {"brustpresse_ma":["Leverage_Chest_Press",0],"butterfly_ma":["Butterfly",0],"bankdruecken_lh":["Barbell_Bench_Press_-_Medium_Grip",0],"bankdruecken_kh":["Dumbbell_Bench_Press",0],"schraegbank_lh":["Barbell_Incline_Bench_Press_-_Medium_Grip",0],"schraegbank_kh":["Incline_Dumbbell_Press",0],"fliegende_kh":["Dumbbell_Flyes",0],"kabelcross_hoch":["Cable_Crossover",0],"kabelcross_tief":["Low_Cable_Crossover",0],"bank_multipresse":["Smith_Machine_Bench_Press",0],"liegestuetz":["Pushups",0],"dips":["Dips_-_Chest_Version",0],"latzug_ma":["Wide-Grip_Lat_Pulldown",1],"latzug_kz_breit":["Wide-Grip_Lat_Pulldown",0],"latzug_kz_eng":["V-Bar_Pulldown",0],"latzug_untergriff":["Underhand_Cable_Pulldowns",0],"latzug_einarmig":["One_Arm_Lat_Pulldown",0],"rudern_ma":["Leverage_Iso_Row",0],"rudern_kz_eng":["Seated_Cable_Rows",0],"rudern_kz_breit":["Seated_Cable_Rows",1],"rudern_kz_einarmig":["Seated_One-arm_Cable_Pulley_Rows",0],"rudern_lh":["Bent_Over_Barbell_Row",0],"rudern_kh":["One-Arm_Dumbbell_Row",0],"tbar":["T-Bar_Row_with_Handle",0],"klimmzug":["Pullups",0],"klimmzug_assist":["Band_Assisted_Pull-Up",1],"ueberzug_kz":["Straight-Arm_Pulldown",0],"shrugs_kh":["Dumbbell_Shrug",0],"kreuzheben":["Barbell_Deadlift",0],"rueckenstrecker":["Hyperextensions_Back_Extensions",0],"rueckenstrecker_ma":["Hyperextensions_Back_Extensions",1],"schulterpresse_ma":["Leverage_Shoulder_Press",0],"schulterdr_kh":["Dumbbell_Shoulder_Press",0],"schulterdr_lh":["Standing_Military_Press",0],"arnold":["Arnold_Dumbbell_Press",0],"seitheben_kh":["Side_Lateral_Raise",0],"seitheben_kz_einarmig":["Standing_Low-Pulley_Deltoid_Raise",0],"seitheben_kz_beidseitig":["Cable_Seated_Lateral_Raise",0],"seitheben_ma":["Side_Lateral_Raise",1],"frontheben_kh":["Front_Dumbbell_Raise",0],"reverse_fly_ma":["Reverse_Machine_Flyes",0],"reverse_fly_kz":["Cable_Rear_Delt_Fly",0],"reverse_fly_kh":["Seated_Bent-Over_Rear_Delt_Raise",0],"facepull":["Face_Pull",0],"aufrecht_rudern":["Upright_Cable_Row",0],"curl_kh":["Dumbbell_Bicep_Curl",0],"curl_schraeg_kh":["Dumbbell_Bicep_Curl",1],"bayesian_curl":["Standing_One-Arm_Cable_Curl",1],"hammer_kh":["Hammer_Curls",0],"curl_lh":["Barbell_Curl",0],"curl_kz":["Standing_Biceps_Cable_Curl",0],"curl_kz_einarmig":["Standing_One-Arm_Cable_Curl",0],"bizeps_ma":["Machine_Bicep_Curl",0],"scottcurl":["Preacher_Curl",0],"konzentrationscurl":["Concentration_Curls",0],"trizeps_kz_stange":["Triceps_Pushdown",0],"trizeps_kz_seil":["Triceps_Pushdown_-_Rope_Attachment",0],"trizeps_kz_einarmig":["Triceps_Pushdown",1],"trizeps_ueberkopf_kz":["Cable_Rope_Overhead_Triceps_Extension",0],"trizeps_ueberkopf_kh":["Dumbbell_One-Arm_Triceps_Extension",0],"stirndruecken":["EZ-Bar_Skullcrusher",0],"trizeps_ma":["Dip_Machine",0],"enges_bank":["Close-Grip_Barbell_Bench_Press",0],"beinpresse":["Leg_Press",0],"beinstrecker":["Leg_Extensions",0],"beinbeuger_sitz":["Seated_Leg_Curl",0],"beinbeuger_lieg":["Lying_Leg_Curls",0],"kniebeuge":["Barbell_Squat",0],"goblet":["Goblet_Squat",0],"kniebeuge_mp":["Smith_Machine_Squat",0],"hackenschmidt":["Hack_Squat",0],"ausfall_kh":["Dumbbell_Lunges",0],"bulgarian":["Split_Squat_with_Dumbbells",0],"rdl_lh":["Romanian_Deadlift",0],"rdl_kh":["Stiff-Legged_Dumbbell_Deadlift",0],"hipthrust":["Barbell_Hip_Thrust",0],"hipthrust_ma":["Barbell_Hip_Thrust",1],"kickback_kz":["One-Legged_Cable_Kickback",0],"abduktor_ma":["Thigh_Abductor",0],"adduktor_ma":["Thigh_Adductor",0],"abduktion_kz":["Thigh_Abductor",1],"waden_steh":["Standing_Calf_Raises",0],"waden_sitz":["Seated_Calf_Raise",0],"waden_beinpresse":["Calf_Press_On_The_Leg_Press_Machine",0],"waden_kg":["Standing_Calf_Raises",1],"bauch_ma":["Ab_Crunch_Machine",0],"crunch":["Crunches",0],"kabelcrunch":["Cable_Crunch",0],"beinheben":["Hanging_Leg_Raise",0],"plank":["Plank",0]};
   return { GROUPS, EQUIP, EX, DEV, SAMPLE, PHOTO };
 })();

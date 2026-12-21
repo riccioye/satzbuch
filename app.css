@@ -792,3 +792,10 @@ body.appmode #app{padding-bottom:calc(var(--sb) + 32px)}
 .rv-list li{padding:10px 14px;font-size:14.5px}
 .rv-list li+li{border-top:1px solid var(--line)}
 .rv-h{font-size:15px;margin:14px 2px 0}
+
+/* Hinweise pro Übung */
+.wnote{display:flex;gap:8px;align-items:flex-start;margin:6px 0 2px;padding:8px 10px;border-radius:12px;background:var(--teal-soft);color:var(--ink);font-size:14px;line-height:1.35}
+.wnote .ico{width:18px;height:18px;color:var(--teal);flex:none;margin-top:1px}
+.pit-note{display:block;margin-top:10px}
+.pit-note .nl{display:block;margin-bottom:4px}
+.pit-note .inp{min-height:40px;font-size:14.5px}
