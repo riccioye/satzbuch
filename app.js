@@ -3,7 +3,7 @@
 'use strict';
 {
 const { GROUPS, EQUIP, EX, DEV, SAMPLE, PHOTO } = window.SB_DATA;
-const VERSION = '3.2.1';
+const VERSION = '3.3.0';
 const DAY = 864e5;
 
 /* ---------- Hilfsfunktionen ---------- */
@@ -120,6 +120,16 @@ function migrate(d) {
       if (!day) continue;
       const add = sd.items[sd.items.length - 1];
       if (!day.items.some(i => i.exId === add.exId && i.varId === add.varId)) day.items.push({ id: uid(), ...add });
+    }
+  }
+  if (pv >= 5 && pv < 7 && SAMPLE.series) { // v7: Trainings für 20 Wochen in Life eintragen (Mo/Di/Do 18:00, Sa 10:00)
+    const S = SAMPLE.series, L = d.life, today = isoDay(Date.now()), end = addDays(S.from, S.weeks * 7 - 1);
+    L.tasks = L.tasks.filter(t => !(t.gym && t.kind === 'once' && t.date >= today && t.date <= end)); // ältere Planungen (Ganzkörper) ersetzen
+    for (let w = 0; w < S.weeks; w++) for (const [wd, pn, dn, time] of S.slots) {
+      const date = addDays(S.from, w * 7 + wd - 1);
+      if (date < today) continue;
+      const pl = d.plans.find(p => p.name === pn), dy = pl && pl.days.find(x => x.name === dn);
+      L.tasks.push({ id: uid(), created: Date.now(), seq: 0, title: dn, cat: 'train', kind: 'once', date, days: [], every: 1, from: null, time, dur: S.dur, rem: (L.gymRem && L.gymRem.length ? L.gymRem : [60]).slice(), gym: true, pday: dy ? pl.id + '|' + dy.id : '', note: '' });
     }
   }
   if (pv < SAMPLE.planV) d.planV = SAMPLE.planV;

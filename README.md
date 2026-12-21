@@ -33,6 +33,10 @@ Der Sport-Bereich zeigt kommende Spiele: Champions League (alle Spiele), Real Ma
 - **Bereichs-Einstellungen:** Gym (Wochenziel, Pausen-Signalton, Hypertrophie, Gewichtsschritte), Sport (Kalender-Abo, angezeigte Wettbewerbe), Life (Wochenplanung, Apple-Kalender).
 - **Mitteilungen:** alle eingetroffenen Push-Mitteilungen (der Service Worker legt sie in IndexedDB unter `inbox` ab). Antippen schaltet gelesen/ungelesen, «Alle gelesen» setzt den Zähler am App-Symbol zurück.
 
+## Neu in 3.3
+
+- Migration v7 trägt die Trainings für 20 Wochen (21.12.2026–8.5.2027) als Life-Termine ein: Mo Push A, Di Pull A, Do Push B je 18:00, Sa Pull B 10:00, je 1½ Std., Erinnerung 1 Std. vorher, mit dem Plantag verknüpft («Start» im Board). Ältere, noch offene Ganzkörper-Planungen werden ersetzt. Läuft nur für bestehende Daten, einmal.
+
 ## Neu in 3.2
 
 - **Push/Pull, 4× pro Woche** ersetzt den Ganzkörperplan: Plan «Push» (Push A Mo, Push B Do) und «Pull» (Pull A Di, Pull B Sa). Migration v5 entfernt «Mein Plan», alle Trainings und Werte pro Übung bleiben. Wochenziel 4.

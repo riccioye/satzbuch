@@ -145,8 +145,10 @@ window.SB_DATA = (function () {
   // Arbeitssätze mit 1–2 Wdh. Reserve, letzter Satz bis 0–1 Wdh. Reserve (Kniebeuge und RDL nie bis zum Versagen).
   // Supersätze: B1/B2 und C1/C2 abwechselnd, ca. 60–90 s Pause nach jedem Paar.
   const SAMPLE = {
-    planV: 6,
+    planV: 7,
     oldName: 'Mein Plan',
+    // Trainingsserie in Life (Migration v7): Wochentag (1 = Mo), Plan, Tag, Uhrzeit
+    series: { from: '2026-12-21', weeks: 20, dur: 90, slots: [[1, 'Push', 'Push A', '18:00'], [2, 'Pull', 'Pull A', '18:00'], [4, 'Push', 'Push B', '18:00'], [6, 'Pull', 'Pull B', '10:00']] },
     plans: [
       { name: 'Push', days: [
         { name: 'Push A', items: [
