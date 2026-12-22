@@ -33,6 +33,11 @@ Der Sport-Bereich zeigt kommende Spiele: Champions League (alle Spiele), Real Ma
 - **Bereichs-Einstellungen:** Gym (Wochenziel, Pausen-Signalton, Hypertrophie, Gewichtsschritte), Sport (Kalender-Abo, angezeigte Wettbewerbe), Life (Wochenplanung, Apple-Kalender).
 - **Mitteilungen:** alle eingetroffenen Push-Mitteilungen (der Service Worker legt sie in IndexedDB unter `inbox` ab). Antippen schaltet gelesen/ungelesen, «Alle gelesen» setzt den Zähler am App-Symbol zurück.
 
+## Neu in 3.4
+
+- Gym80 statt Technogym in allen Plänen (Migration v9): A3, D3, A1.0, D1, B1.1, A4, B3. Gym80 steht bei der Geräteauswahl zuerst, Technogym bleibt wählbar.
+- Werte vom anderen Gerät bleiben sichtbar: beim ersten Mal mit «Als Start übernehmen», danach als Zeile «Früher auf …». Verlauf, Kraftentwicklung und Bestleistungen zählen weiterhin pro Gerät.
+
 ## Neu in 3.3
 
 - Migration v7 trägt die Trainings für 20 Wochen (21.12.2026–8.5.2027) als Life-Termine ein: Mo Push A, Di Pull A, Do Push B je 18:00, Sa Pull B 10:00, je 1½ Std., Erinnerung 1 Std. vorher, mit dem Plantag verknüpft («Start» im Board). Ältere, noch offene Ganzkörper-Planungen werden ersetzt. Läuft nur für bestehende Daten, einmal.

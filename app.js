@@ -3,7 +3,7 @@
 'use strict';
 {
 const { GROUPS, EQUIP, EX, DEV, SAMPLE, PHOTO } = window.SB_DATA;
-const VERSION = '3.3.1';
+const VERSION = '3.4.0';
 const DAY = 864e5;
 
 /* ---------- Hilfsfunktionen ---------- */
@@ -143,6 +143,13 @@ function migrate(d) {
       else if (it.exId === 'waden_steh' && /Supersatz mit Dips/.test(it.note || '')) it.note = it.note.replace('Supersatz mit Dips', 'Supersatz mit Brustpresse');
     }
   }
+  if (pv >= 5 && pv < 9) { // v9: Gym80 statt Technogym in allen Plänen; Werte der Technogym-Geräte bleiben im Verlauf
+    const dev = id => DEV.find(x => x.id === id);
+    for (const pl of d.plans) for (const day of pl.days) for (const it of day.items) {
+      const tg = dev(it.varId); if (!tg || tg.brand !== 'Technogym') continue;
+      const g = DEV.find(x => x.ex === it.exId && x.brand === 'Gym80'); if (g) it.varId = g.id;
+    }
+  }
   if (pv < SAMPLE.planV) d.planV = SAMPLE.planV;
   return d;
 }
@@ -171,7 +178,7 @@ function getDev(id) {
 }
 const allDev = () => [...DEV.map(d => getDev(d.id)), ...D.cdev.filter(d => !d.del)];
 const devsOf = exId => allDev().filter(d => d.ex === exId);
-const varIds = exId => { const v = devsOf(exId).map(d => d.id); return v.length ? v : ['std']; };
+const varIds = exId => { const v = devsOf(exId).sort((a, b) => (b.brand === 'Gym80') - (a.brand === 'Gym80')).map(d => d.id); return v.length ? v : ['std']; };
 const devLabel = d => !d ? 'Standard' : d.brand === 'Gym80' ? 'Gym80 ' + (d.number || d.name) : [d.brand, d.name].filter(Boolean).join(' ') + (d.number ? ' · Nr. ' + d.number : '');
 const varLabel = id => id === 'std' ? 'Standard' : devLabel(getDev(id));
 const hypAvail = varId => !!(getDev(varId) || {}).hyp;
@@ -1683,9 +1690,10 @@ function drawWork() {
   if (rec) {
     const sm = lastSummary(rec);
     last = `<div class="last col"><div class="r1"><div class="l1"><b>Letztes Training</b> · ${fmtDate(rec.s.start, false)} · ${plS(rec.sets.length)}</div><button class="btn adopt" data-a="adopt">Übernehmen</button></div>${sm.mode !== 'Normal' ? `<div class="hm">${esc(sm.mode)}</div>` : ''}<div class="l2">${esc(sm.line)}</div>${sm.eccLine ? `<div class="l3">${esc(sm.eccLine)}</div>` : ''}${gd.tip ? (gd.up ? `<button class="tipb" data-a="adopt" data-up="${gd.up}"><span>↗ ${esc(gd.tip)}</span><u>Übernehmen</u></button>` : `<div class="tip">→ ${esc(gd.tip)}</div>`) : ''}</div>`;
+    { const o = lastOther(it.exId, it.varId); if (o && o.s.start < rec.s.start) { const so = lastSummary(o); last = last.replace(/<\/div>$/, `<div class="l4">Früher auf ${esc(varLabel(o.varId) || o.vn)} (${fmtDate(o.s.start, false)}): ${esc(so.line)}</div></div>`); } }
   } else {
     const o = lastOther(it.exId, it.varId);
-    if (o) { const sm = lastSummary(o); last = `<div class="last other"><div class="tx"><div class="l1"><b>Erstmals auf ${esc(varLabel(it.varId))}</b>, die Felder sind leer</div><div class="l2 mut">Nur zur Info, ${esc(varLabel(o.varId) || o.vn)} am ${fmtDate(o.s.start, false)}: ${esc(sm.line)}${sm.mode !== 'Normal' ? ' · ' + esc(sm.mode) : ''} · wird nicht übernommen</div></div></div>`; }
+    if (o) { const sm = lastSummary(o); last = `<div class="last col oth"><div class="r1"><div class="l1"><b>Erstmals auf ${esc(varLabel(it.varId))}</b></div><button class="btn adopt" data-a="adopt" data-other="1">Als Start übernehmen</button></div><div class="l2">${esc(sm.line)}${sm.mode !== 'Normal' ? ' · ' + esc(sm.mode) : ''}</div><div class="l3 mut">auf ${esc(varLabel(o.varId) || o.vn)} am ${fmtDate(o.s.start, false)} · andere Maschine, Gewicht prüfen</div></div>`; }
     else last = `<div class="last other"><div class="tx mut">Erstes Training${vids.length > 1 || it.varId !== 'std' ? ' auf diesem Gerät' : ' dieser Übung'}. Die Felder sind leer.</div></div>`;
   }
   const chips = it.sets.map((x, i) => `<button class="sbtn${x.done ? ' done' : ''}${x.h ? ' h' : ''}${s && s.id === x.id ? ' sel' : ''}" data-a="selSet" data-id="${x.id}"><small>${x.done ? '✓ ' : ''}Satz ${i + 1}${x.h ? ' · H' : ''}${x.pr ? ' <i class="prb">PR</i>' : ''}</small>${x.w != null || x.r != null ? `${x.w != null ? fmtN(x.w) : '–'} × ${x.r ?? '–'}` : '<span class="mut">offen</span>'}</button>`).join('') +
@@ -1765,8 +1773,8 @@ function switchVar(v) {
   }
   a.changed = true; save(); drawWork(); toast('Gerät: ' + varLabel(v));
 }
-function adoptLast(up) {
-  const it = curItem(), rec = lastRec(it.exId, it.varId, D.active.start); if (!rec) return;
+function adoptLast(up, other) {
+  const it = curItem(), rec = other ? lastOther(it.exId, it.varId) : lastRec(it.exId, it.varId, D.active.start); if (!rec) return;
   const top = up ? Math.max(...rec.sets.map(x => x.w || 0)) : null;
   const open = it.sets.filter(s => !s.done);
   const hypOK = hypAvail(it.varId);
@@ -1778,7 +1786,7 @@ function adoptLast(up) {
   it.hyp = hypOK && rec.sets.some(s => s.h);
   for (const s of it.sets) { s.h = it.hyp; if (s.done) s.p = s.h ? (s.p || D.settings.hyp) : 0; }
   it.sel = null; selSet(it);
-  save(); drawWork(); toast('Werte übernommen. Bestätige jeden Satz einzeln.');
+  save(); drawWork(); toast(other ? 'Werte vom ' + varLabel(rec.varId) + ' übernommen. Prüfe das Gewicht, die Geräte fühlen sich verschieden an.' : 'Werte übernommen. Bestätige jeden Satz einzeln.');
 }
 function confirmSet() {
   const it = curItem(), e = getEx(it.exId) || {};
@@ -1998,7 +2006,7 @@ const A = {
     <p class="sm mut" style="margin-top:0">${esc(exName(it.exId))}${it.varId !== 'std' ? ' · ' + esc(varLabel(it.varId)) : ''}. Wird bei jedem Training an diesem Gerät angezeigt.</p>
     <form id="setupForm" data-key="${k}" class="stack"><input class="inp" name="setup" value="${esc(D.setup[k] || '')}" placeholder="z. B. Sitz 4, Lehne 2, Griff unten" autocomplete="off" enterkeyhint="done"><button class="btn pri lg blk" type="submit">Speichern</button></form>`); setTimeout(() => $('#setupForm input')?.focus(), 50); },
   goalAdj: d => { D.settings.weekGoal = Math.max(1, Math.min(7, (D.settings.weekGoal || 3) + +d.n)); save(); render(); },
-  switchVar: d => switchVar(d.v), adopt: d => adoptLast(d.up ? +d.up : null),
+  switchVar: d => switchVar(d.v), adopt: d => adoptLast(d.up ? +d.up : null, !!d.other),
   selSet: d => { const it = curItem(); it.sel = d.id; drawWork(); },
   selNew: () => { const it = curItem(); it.sel = 'new'; it.draft = null; draftOf(it); drawWork(); },
   inc: d => {

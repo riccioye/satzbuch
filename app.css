@@ -799,3 +799,8 @@ body.appmode #app{padding-bottom:calc(var(--sb) + 32px)}
 .pit-note{display:block;margin-top:10px}
 .pit-note .nl{display:block;margin-bottom:4px}
 .pit-note .inp{min-height:40px;font-size:14.5px}
+
+/* Werte von anderem Gerät */
+.last .l4{margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);font-size:13px;color:var(--mut)}
+.last.oth{border:1px dashed var(--stroke)}
+.last.oth .l3{font-size:13px;margin-top:2px;white-space:normal;overflow:visible;text-overflow:clip}
