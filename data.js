@@ -145,7 +145,7 @@ window.SB_DATA = (function () {
   // Arbeitssätze mit 1–2 Wdh. Reserve, letzter Satz bis 0–1 Wdh. Reserve (Kniebeuge und RDL nie bis zum Versagen).
   // Supersätze: B1/B2 und C1/C2 abwechselnd, ca. 60–90 s Pause nach jedem Paar.
   const SAMPLE = {
-    planV: 7,
+    planV: 8,
     oldName: 'Mein Plan',
     // Trainingsserie in Life (Migration v7): Wochentag (1 = Mo), Plan, Tag, Uhrzeit
     series: { from: '2026-12-21', weeks: 20, dur: 90, slots: [[1, 'Push', 'Push A', '18:00'], [2, 'Pull', 'Pull A', '18:00'], [4, 'Push', 'Push B', '18:00'], [6, 'Pull', 'Pull B', '10:00']] },
@@ -154,7 +154,7 @@ window.SB_DATA = (function () {
         { name: 'Push A', items: [
           P('kniebeuge', null, 3, 6, 8, 150, '1–2 Aufwärmsätze, volle Tiefe, nie bis zum Versagen. Alternative: Hackenschmidt-Kniebeuge.'),
           P('bankdruecken_lh', null, 3, 6, 10, 120, '1 Aufwärmsatz reicht, die Beine sind schon warm.'),
-          P('schraegbank_kh', null, 2, 8, 12, 45, 'Supersatz mit Seitheben: abwechselnd, ca. 60–90 s Pause nach jedem Paar.'),
+          P('schraegbank_kh', null, 3, 8, 12, 45, 'Supersatz mit Seitheben: abwechselnd, ca. 60–90 s Pause nach jedem Paar.'),
           P('seitheben_kh', null, 3, 12, 20, 45, 'Supersatz mit Schrägbankdrücken. Leicht nach vorne gelehnt, kontrolliert ablassen. Alternative: am Kabel.'),
           P('trizeps_ueberkopf_kz', null, 2, 10, 15, 45, 'Supersatz mit Beinstrecker. Über Kopf dehnt den langen Kopf: mehr Wachstum als Pushdowns.'),
           P('beinstrecker', 'tg_legextension', 2, 10, 15, 45, 'Supersatz mit Trizepsstrecken. Letzter Satz bis knapp ans Versagen.'),
@@ -162,9 +162,9 @@ window.SB_DATA = (function () {
         { name: 'Push B', items: [
           P('beinpresse', 'tg_legpress', 3, 8, 12, 120, 'Tief gehen, Gesäss bleibt am Polster. Alternative: Bulgarische Split Squats.'),
           P('schulterdr_kh', null, 3, 8, 12, 120, 'Sitzend, 1 Aufwärmsatz.'),
-          P('dips', null, 3, 8, 12, 45, 'Supersatz mit Wadenheben: abwechselnd, leicht nach vorne lehnen. Alternative: Brustpresse (Maschine).'),
-          P('waden_steh', null, 3, 10, 15, 45, 'Supersatz mit Dips. Stehend, unten 1 s Pause in der Dehnung.'),
-          P('kabelcross_hoch', null, 2, 12, 15, 45, 'Supersatz mit Seitheben am Kabel. Weite Dehnung, langsam zurück.'),
+          P('brustpresse_ma', 'tg_chestpress', 3, 8, 12, 45, 'Supersatz mit Wadenheben: abwechselnd. Griffe auf Brusthöhe, Schulterblätter zurück, kontrolliert ablassen. Alternative: Dips.'),
+          P('waden_steh', null, 3, 10, 15, 45, 'Supersatz mit Brustpresse. Stehend, unten 1 s Pause in der Dehnung.'),
+          P('kabelcross_tief', null, 2, 12, 15, 45, 'Supersatz mit Seitheben am Kabel. Von unten nach oben Richtung Kinn: trifft die obere Brust. Weite Dehnung, langsam zurück.'),
           P('seitheben_kz_einarmig', null, 2, 12, 20, 45, 'Supersatz mit Kabel-Fliegenden. Einarmig, Kabel hinter dem Körper.'),
           P('trizeps_kz_seil', null, 2, 10, 15, 75, 'Ellbogen am Körper, Seil unten auseinanderziehen, oben kontrolliert zurück.')] }
       ] },

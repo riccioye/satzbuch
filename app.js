@@ -3,7 +3,7 @@
 'use strict';
 {
 const { GROUPS, EQUIP, EX, DEV, SAMPLE, PHOTO } = window.SB_DATA;
-const VERSION = '3.3.0';
+const VERSION = '3.3.1';
 const DAY = 864e5;
 
 /* ---------- Hilfsfunktionen ---------- */
@@ -130,6 +130,17 @@ function migrate(d) {
       if (date < today) continue;
       const pl = d.plans.find(p => p.name === pn), dy = pl && pl.days.find(x => x.name === dn);
       L.tasks.push({ id: uid(), created: Date.now(), seq: 0, title: dn, cat: 'train', kind: 'once', date, days: [], every: 1, from: null, time, dur: S.dur, rem: (L.gymRem && L.gymRem.length ? L.gymRem : [60]).slice(), gym: true, pday: dy ? pl.id + '|' + dy.id : '', note: '' });
+    }
+  }
+  if (pv >= 5 && pv < 8) { // v8: Brust – Schrägbank 3 Sätze, Brustpresse statt Dips, Kabel-Fliegende von unten
+    const day = n => d.plans.filter(p => p.name === n.split(' ')[0]).flatMap(p => p.days).find(x => x.name === n);
+    const ref = (n, ex) => SAMPLE.plans.flatMap(p => p.days).find(x => x.name === n).items.find(i => i.exId === ex);
+    const a = day('Push A'), b = day('Push B');
+    if (a) for (const it of a.items) if (it.exId === 'schraegbank_kh' && (it.sets || 0) < 3) it.sets = 3;
+    if (b) for (const it of b.items) {
+      if (it.exId === 'dips') { const r = ref('Push B', 'brustpresse_ma'); Object.assign(it, { exId: r.exId, varId: r.varId, rmin: r.rmin, rmax: r.rmax, note: r.note }); }
+      else if (it.exId === 'kabelcross_hoch') { const r = ref('Push B', 'kabelcross_tief'); Object.assign(it, { exId: r.exId, varId: r.varId, note: r.note }); }
+      else if (it.exId === 'waden_steh' && /Supersatz mit Dips/.test(it.note || '')) it.note = it.note.replace('Supersatz mit Dips', 'Supersatz mit Brustpresse');
     }
   }
   if (pv < SAMPLE.planV) d.planV = SAMPLE.planV;
