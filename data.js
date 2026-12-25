@@ -145,7 +145,7 @@ window.SB_DATA = (function () {
   // Arbeitssätze mit 1–2 Wdh. Reserve, letzter Satz bis 0–1 Wdh. Reserve (Kniebeuge und RDL nie bis zum Versagen).
   // Ohne Supersätze (Geräte zu weit auseinander): 2–2,5 min Pause bei grossen, 75–90 s bei kleinen Übungen.
   const SAMPLE = {
-    planV: 12,
+    planV: 13,
     oldName: 'Mein Plan',
     // Trainingsserie in Life (Migration v7): Wochentag (1 = Mo), Plan, Tag, Uhrzeit
     series: { from: '2026-12-21', weeks: 20, dur: 90, slots: [[1, 'Push', 'Push A', '18:00'], [2, 'Pull', 'Pull A', '18:00'], [4, 'Push', 'Push B', '18:00'], [6, 'Pull', 'Pull B', '10:00']] },
@@ -178,7 +178,7 @@ window.SB_DATA = (function () {
           P('reverse_fly_ma', 'g80_b3', 3, 15, 20, 90, 'Hintere Schulter, gut für die Haltung. Alternative: Face Pulls.'),
           P('bizeps_ma', 'g80_armcurl', 3, 10, 12, 90, 'Ohne Schwung, oben kurz anspannen, langsam ablassen.')] },
         { name: 'Pull B', items: [
-          P('rueckenstrecker', null, 3, 10, 15, 120, '45°-Bank: Polster knapp unter den Hüftknochen, Rücken gerade, nur aus der Hüfte bewegen, oben Gesäss anspannen. Zuerst ohne Zusatzgewicht. Alternative: Hip Thrust.'),
+          P('rueckenstrecker', null, 3, 10, 15, 120, '45°-Bank: Polster knapp unter den Hüftknochen, Rücken gerade, nur aus der Hüfte bewegen, oben Gesäss anspannen. Zuerst ohne Zusatzgewicht.'),
           P('latzug_kz_eng', null, 3, 8, 12, 120, 'Enger, neutraler Griff. Ellbogen Richtung Hüfte ziehen.'),
           P('rudern_kz_eng', null, 3, 10, 12, 120, 'Schulterblätter zusammen, ohne Schwung.'),
           P('beinbeuger_sitz', 'g80_a4', 3, 10, 15, 90, 'Wie am Dienstag, Gewicht steigern.'),

@@ -35,6 +35,7 @@ Der Sport-Bereich zeigt kommende Spiele: Champions League (alle Spiele), Real Ma
 
 ## Neu in 3.4
 
+- 3.4.4 (Migration v13): Hip Thrust und Dips überall ersetzt, auch in umbenannten Plänen und im laufenden Training. Die App sucht beim Zurückwechseln selbst nach Updates.
 - 3.4.3 (Migration v12): keine Supersätze mehr, normale Pausen (2 min bzw. 90 s).
 - 3.4.2 (Migration v11): alle Übungen in Push und Pull mit 3 Sätzen.
 - 3.4.1 (Migration v10): Pull B – Rückenstrecker (45°-Bank) statt Hip Thrust.

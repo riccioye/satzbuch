@@ -3,7 +3,7 @@
 'use strict';
 {
 const { GROUPS, EQUIP, EX, DEV, SAMPLE, PHOTO } = window.SB_DATA;
-const VERSION = '3.4.3';
+const VERSION = '3.4.4';
 const DAY = 864e5;
 
 /* ---------- Hilfsfunktionen ---------- */
@@ -163,6 +163,18 @@ function migrate(d) {
       if (it.rest === 45) it.rest = r ? r.rest : null;
       if (/^Supersatz mit/.test(it.note || '')) it.note = r ? r.note : '';
     }
+  if (pv >= 5 && pv < 13) { // v13: Hip Thrust und Dips überall ersetzen – auch in umbenannten Plänen und im laufenden Training
+    const all = SAMPLE.plans.flatMap(p => p.days).flatMap(x => x.items), to = { hipthrust: all.find(i => i.exId === 'rueckenstrecker'), dips: all.find(i => i.exId === 'brustpresse_ma') };
+    for (const day of d.plans.flatMap(p => p.days)) {
+      day.items = day.items.filter(it => !(to[it.exId] && day.items.some(o => o.exId === to[it.exId].exId)));
+      for (const it of day.items) { if (to[it.exId]) Object.assign(it, { ...to[it.exId] }); if (it.note) it.note = it.note.replace(/ Alternative: (Hip Thrust|Dips|Rückenstrecker \(45°-Hyperextension\))\./, ''); }
+    }
+    if (d.active) for (const it of d.active.items || []) {
+      const r = to[it.exId]; if (!r || (it.sets || []).some(x => x.done) || d.active.items.some(o => o.exId === r.exId)) continue;
+      Object.assign(it, { exId: r.exId, varId: r.varId, rest: r.rest, draft: null, hyp: false, t: { sets: r.sets, rmin: r.rmin, rmax: r.rmax, rest: r.rest, note: r.note } });
+      for (const x of it.sets) { x.w = null; x.r = null; x.h = false; x.p = 0; }
+    }
+  }
   if (pv < SAMPLE.planV) d.planV = SAMPLE.planV;
   return d;
 }
@@ -2217,6 +2229,17 @@ document.addEventListener('visibilitychange', () => {
 });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && D) save(); else if (D && D.active) { for (const el of document.querySelectorAll('[data-tm]')) el.textContent = fmtClock(Date.now() - D.active.start); } });
 window.addEventListener('pagehide', () => { if (D) save(); });
+// Beim Zurückwechseln nach einer neuen Version suchen (iOS hält die App sonst lange auf dem alten Stand)
+let updAt = Date.now();
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState !== 'visible' || !D || !navigator.onLine || Date.now() - updAt < 5 * 60e3) return;
+  updAt = Date.now();
+  try {
+    const r = await fetch('app.js', { cache: 'no-store' }); if (!r.ok) return;
+    const m = /VERSION = '([\d.]+)'/.exec(await r.text());
+    if (m && m[1] !== VERSION && !D.active && !U.sheet && !U.reloading) { U.reloading = true; await save(); location.reload(); }
+  } catch (e) { }
+});
 window.addEventListener('online', () => pushSync(true));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && D) { inboxLoad().then(() => { if (U.mode === 'app' && U.appView === 'inbox') render(); }); lifeTick(); pushSync(); if (U.mode === 'life' && !U.sheet) renderLife(); } });
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.type === 'inbox') { inboxLoad().then(() => { if (U.mode === 'app' && U.appView === 'inbox') render(); }); return; } if (e.data && e.data.type === 'open' && D && !D.active && /ansicht=rueckblick/.test(e.data.url || '')) { A.review(); return; }
