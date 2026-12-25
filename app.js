@@ -3,7 +3,7 @@
 'use strict';
 {
 const { GROUPS, EQUIP, EX, DEV, SAMPLE, PHOTO } = window.SB_DATA;
-const VERSION = '3.4.2';
+const VERSION = '3.4.3';
 const DAY = 864e5;
 
 /* ---------- Hilfsfunktionen ---------- */
@@ -157,6 +157,12 @@ function migrate(d) {
   }
   if (pv >= 5 && pv < 11) // v11: überall mindestens 3 Sätze in Push und Pull
     for (const it of d.plans.filter(p => p.name === 'Push' || p.name === 'Pull').flatMap(p => p.days).flatMap(x => x.items)) { if ((it.sets || 0) < 3) it.sets = 3; if (it.note) it.note = it.note.replace(' Alternative: Dips.', ''); }
+  if (pv >= 5 && pv < 12) // v12: keine Supersätze mehr – normale Pausen, Hinweise ohne «Supersatz»
+    for (const pl of SAMPLE.plans) for (const sd of pl.days) for (const day of d.plans.filter(p => p.name === pl.name).flatMap(p => p.days).filter(x => x.name === sd.name)) for (const it of day.items) {
+      const r = sd.items.find(i => i.exId === it.exId);
+      if (it.rest === 45) it.rest = r ? r.rest : null;
+      if (/^Supersatz mit/.test(it.note || '')) it.note = r ? r.note : '';
+    }
   if (pv < SAMPLE.planV) d.planV = SAMPLE.planV;
   return d;
 }
@@ -1204,7 +1210,7 @@ VIEWS.plan = ({ id }) => {
           <div class="nf"><span class="nl">Wiederholungen</span><div class="rng"><input inputmode="numeric" data-c="itemNum" data-k="rmin" ${I} value="${it.rmin ?? ''}" placeholder="–" aria-label="Wiederholungen von"><span>bis</span><input inputmode="numeric" data-c="itemNum" data-k="rmax" ${I} value="${it.rmax ?? ''}" placeholder="–" aria-label="Wiederholungen bis"></div></div>
         </div>
         <div class="pit-rest"><span class="nl">Pause zwischen Sätzen</span><div class="mini"><button data-a="itemStep" ${I} data-k="rest" data-n="-1" aria-label="15 Sekunden kürzer">−</button><b>${fmtRest(it.rest || restDefault(it.exId))}</b><button data-a="itemStep" ${I} data-k="rest" data-n="1" aria-label="15 Sekunden länger">+</button></div></div>
-        <label class="pit-note"><span class="nl">Hinweis</span><input class="inp" data-c="itemNote" ${I} value="${esc(it.note || '')}" placeholder="optional, z. B. Supersatz mit …" autocomplete="off" enterkeyhint="done"></label>
+        <label class="pit-note"><span class="nl">Hinweis</span><input class="inp" data-c="itemNote" ${I} value="${esc(it.note || '')}" placeholder="optional, z. B. langsam ablassen" autocomplete="off" enterkeyhint="done"></label>
         <div class="pit-act"><button class="act" data-a="itemMove" ${I} data-dir="-1" ${ii === 0 ? 'disabled' : ''}>${ico('up')}<span>Hoch</span></button><button class="act" data-a="itemMove" ${I} data-dir="1" ${ii === d.items.length - 1 ? 'disabled' : ''}>${ico('down')}<span>Runter</span></button><button class="act" data-a="itemReplace" ${I}>${ico('swap')}<span>Ersetzen</span></button><button class="act dng" data-a="itemDel" ${I}>${ico('x')}<span>Entfernen</span></button></div></li>`;
     });
     h += `</ol>${d.items.length ? '' : '<div class="card empty">Noch keine Übungen. Füge die erste hinzu.</div>'}
