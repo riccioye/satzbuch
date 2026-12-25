@@ -3,7 +3,7 @@
 'use strict';
 {
 const { GROUPS, EQUIP, EX, DEV, SAMPLE, PHOTO } = window.SB_DATA;
-const VERSION = '3.4.0';
+const VERSION = '3.4.1';
 const DAY = 864e5;
 
 /* ---------- Hilfsfunktionen ---------- */
@@ -149,6 +149,11 @@ function migrate(d) {
       const tg = dev(it.varId); if (!tg || tg.brand !== 'Technogym') continue;
       const g = DEV.find(x => x.ex === it.exId && x.brand === 'Gym80'); if (g) it.varId = g.id;
     }
+  }
+  if (pv >= 5 && pv < 10) { // v10: Pull B – Rückenstrecker (45°-Bank) statt Hip Thrust
+    const r = SAMPLE.plans.flatMap(p => p.days).find(x => x.name === 'Pull B').items.find(i => i.exId === 'rueckenstrecker');
+    for (const day of d.plans.filter(p => p.name === 'Pull').flatMap(p => p.days)) if (day.name === 'Pull B' && !day.items.some(i => i.exId === r.exId))
+      for (const it of day.items) if (it.exId === 'hipthrust') Object.assign(it, { ...r });
   }
   if (pv < SAMPLE.planV) d.planV = SAMPLE.planV;
   return d;

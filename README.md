@@ -35,6 +35,7 @@ Der Sport-Bereich zeigt kommende Spiele: Champions League (alle Spiele), Real Ma
 
 ## Neu in 3.4
 
+- 3.4.1 (Migration v10): Pull B – Rückenstrecker (45°-Bank) statt Hip Thrust.
 - Gym80 statt Technogym in allen Plänen (Migration v9): A3, D3, A1.0, D1, B1.1, A4, B3. Gym80 steht bei der Geräteauswahl zuerst, Technogym bleibt wählbar.
 - Werte vom anderen Gerät bleiben sichtbar: beim ersten Mal mit «Als Start übernehmen», danach als Zeile «Früher auf …». Verlauf, Kraftentwicklung und Bestleistungen zählen weiterhin pro Gerät.
 

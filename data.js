@@ -145,7 +145,7 @@ window.SB_DATA = (function () {
   // Arbeitssätze mit 1–2 Wdh. Reserve, letzter Satz bis 0–1 Wdh. Reserve (Kniebeuge und RDL nie bis zum Versagen).
   // Supersätze: B1/B2 und C1/C2 abwechselnd, ca. 60–90 s Pause nach jedem Paar.
   const SAMPLE = {
-    planV: 9,
+    planV: 10,
     oldName: 'Mein Plan',
     // Trainingsserie in Life (Migration v7): Wochentag (1 = Mo), Plan, Tag, Uhrzeit
     series: { from: '2026-12-21', weeks: 20, dur: 90, slots: [[1, 'Push', 'Push A', '18:00'], [2, 'Pull', 'Pull A', '18:00'], [4, 'Push', 'Push B', '18:00'], [6, 'Pull', 'Pull B', '10:00']] },
@@ -178,7 +178,7 @@ window.SB_DATA = (function () {
           P('reverse_fly_ma', 'g80_b3', 2, 15, 20, 45, 'Supersatz mit Schrägbankcurls. Hintere Schulter, gut für die Haltung. Alternative: Face Pulls.'),
           P('bizeps_ma', 'g80_armcurl', 3, 10, 12, 90, 'Ohne Schwung, oben kurz anspannen, langsam ablassen.')] },
         { name: 'Pull B', items: [
-          P('hipthrust', null, 3, 8, 12, 120, 'Oben 1 s halten. Alternative: Rückenstrecker (45°-Hyperextension).'),
+          P('rueckenstrecker', null, 3, 10, 15, 120, '45°-Bank: Polster knapp unter den Hüftknochen, Rücken gerade, nur aus der Hüfte bewegen, oben Gesäss anspannen. Zuerst ohne Zusatzgewicht. Alternative: Hip Thrust.'),
           P('latzug_kz_eng', null, 3, 8, 12, 120, 'Enger, neutraler Griff. Ellbogen Richtung Hüfte ziehen.'),
           P('rudern_kz_eng', null, 3, 10, 12, 45, 'Supersatz mit Beinbeuger: abwechselnd, Schulterblätter zusammen.'),
           P('beinbeuger_sitz', 'g80_a4', 2, 10, 15, 45, 'Supersatz mit Kabelrudern. Wie am Dienstag, Gewicht steigern.'),
