@@ -3,7 +3,7 @@
 'use strict';
 {
 const { GROUPS, EQUIP, EX, DEV, SAMPLE, PHOTO } = window.SB_DATA;
-const VERSION = '3.4.1';
+const VERSION = '3.4.2';
 const DAY = 864e5;
 
 /* ---------- Hilfsfunktionen ---------- */
@@ -155,6 +155,8 @@ function migrate(d) {
     for (const day of d.plans.filter(p => p.name === 'Pull').flatMap(p => p.days)) if (day.name === 'Pull B' && !day.items.some(i => i.exId === r.exId))
       for (const it of day.items) if (it.exId === 'hipthrust') Object.assign(it, { ...r });
   }
+  if (pv >= 5 && pv < 11) // v11: überall mindestens 3 Sätze in Push und Pull
+    for (const it of d.plans.filter(p => p.name === 'Push' || p.name === 'Pull').flatMap(p => p.days).flatMap(x => x.items)) { if ((it.sets || 0) < 3) it.sets = 3; if (it.note) it.note = it.note.replace(' Alternative: Dips.', ''); }
   if (pv < SAMPLE.planV) d.planV = SAMPLE.planV;
   return d;
 }

@@ -145,7 +145,7 @@ window.SB_DATA = (function () {
   // Arbeitssätze mit 1–2 Wdh. Reserve, letzter Satz bis 0–1 Wdh. Reserve (Kniebeuge und RDL nie bis zum Versagen).
   // Supersätze: B1/B2 und C1/C2 abwechselnd, ca. 60–90 s Pause nach jedem Paar.
   const SAMPLE = {
-    planV: 10,
+    planV: 11,
     oldName: 'Mein Plan',
     // Trainingsserie in Life (Migration v7): Wochentag (1 = Mo), Plan, Tag, Uhrzeit
     series: { from: '2026-12-21', weeks: 20, dur: 90, slots: [[1, 'Push', 'Push A', '18:00'], [2, 'Pull', 'Pull A', '18:00'], [4, 'Push', 'Push B', '18:00'], [6, 'Pull', 'Pull B', '10:00']] },
@@ -156,34 +156,34 @@ window.SB_DATA = (function () {
           P('bankdruecken_lh', null, 3, 6, 10, 120, '1 Aufwärmsatz reicht, die Beine sind schon warm.'),
           P('schraegbank_kh', null, 3, 8, 12, 45, 'Supersatz mit Seitheben: abwechselnd, ca. 60–90 s Pause nach jedem Paar.'),
           P('seitheben_kh', null, 3, 12, 20, 45, 'Supersatz mit Schrägbankdrücken. Leicht nach vorne gelehnt, kontrolliert ablassen. Alternative: am Kabel.'),
-          P('trizeps_ueberkopf_kz', null, 2, 10, 15, 45, 'Supersatz mit Beinstrecker. Über Kopf dehnt den langen Kopf: mehr Wachstum als Pushdowns.'),
-          P('beinstrecker', 'g80_a3', 2, 10, 15, 45, 'Supersatz mit Trizepsstrecken. Letzter Satz bis knapp ans Versagen.'),
-          P('butterfly_ma', 'g80_d3', 2, 10, 15, 90, 'Brust in der Dehnung: Ellbogen leicht gebeugt, weit öffnen, langsam zurück.')] },
+          P('trizeps_ueberkopf_kz', null, 3, 10, 15, 45, 'Supersatz mit Beinstrecker. Über Kopf dehnt den langen Kopf: mehr Wachstum als Pushdowns.'),
+          P('beinstrecker', 'g80_a3', 3, 10, 15, 45, 'Supersatz mit Trizepsstrecken. Letzter Satz bis knapp ans Versagen.'),
+          P('butterfly_ma', 'g80_d3', 3, 10, 15, 90, 'Brust in der Dehnung: Ellbogen leicht gebeugt, weit öffnen, langsam zurück.')] },
         { name: 'Push B', items: [
           P('beinpresse', 'g80_a10', 3, 8, 12, 120, 'Tief gehen, Gesäss bleibt am Polster. Alternative: Bulgarische Split Squats.'),
           P('schulterdr_kh', null, 3, 8, 12, 120, 'Sitzend, 1 Aufwärmsatz.'),
-          P('brustpresse_ma', 'g80_d1', 3, 8, 12, 45, 'Supersatz mit Wadenheben: abwechselnd. Griffe auf Brusthöhe, Schulterblätter zurück, kontrolliert ablassen. Alternative: Dips.'),
+          P('brustpresse_ma', 'g80_d1', 3, 8, 12, 45, 'Supersatz mit Wadenheben: abwechselnd. Griffe auf Brusthöhe, Schulterblätter zurück, kontrolliert ablassen.'),
           P('waden_steh', null, 3, 10, 15, 45, 'Supersatz mit Brustpresse. Stehend, unten 1 s Pause in der Dehnung.'),
-          P('kabelcross_tief', null, 2, 12, 15, 45, 'Supersatz mit Seitheben am Kabel. Von unten nach oben Richtung Kinn: trifft die obere Brust. Weite Dehnung, langsam zurück.'),
-          P('seitheben_kz_einarmig', null, 2, 12, 20, 45, 'Supersatz mit Kabel-Fliegenden. Einarmig, Kabel hinter dem Körper.'),
-          P('trizeps_kz_seil', null, 2, 10, 15, 75, 'Ellbogen am Körper, Seil unten auseinanderziehen, oben kontrolliert zurück.')] }
+          P('kabelcross_tief', null, 3, 12, 15, 45, 'Supersatz mit Seitheben am Kabel. Von unten nach oben Richtung Kinn: trifft die obere Brust. Weite Dehnung, langsam zurück.'),
+          P('seitheben_kz_einarmig', null, 3, 12, 20, 45, 'Supersatz mit Kabel-Fliegenden. Einarmig, Kabel hinter dem Körper.'),
+          P('trizeps_kz_seil', null, 3, 10, 15, 75, 'Ellbogen am Körper, Seil unten auseinanderziehen, oben kontrolliert zurück.')] }
       ] },
       { name: 'Pull', days: [
         { name: 'Pull A', items: [
           P('rdl_lh', null, 3, 6, 10, 150, 'Hüfte nach hinten, Rücken neutral, Dehnung im Beinbeuger. Nie bis zum Versagen.'),
           P('klimmzug', null, 3, 6, 12, 120, 'Volle Streckung unten. Alternative: Latzug.'),
           P('rudern_ma', 'g80_b11', 3, 8, 12, 45, 'Supersatz mit Beinbeuger: abwechselnd, Brust stabil am Polster.'),
-          P('beinbeuger_sitz', 'g80_a4', 2, 10, 15, 45, 'Supersatz mit Rudern. Sitzend statt liegend: Beinbeuger wachsen stärker.'),
-          P('curl_schraeg_kh', null, 2, 10, 15, 45, 'Supersatz mit Reverse Flys. Arme hängen hinter dem Körper, unten ganz strecken.'),
-          P('reverse_fly_ma', 'g80_b3', 2, 15, 20, 45, 'Supersatz mit Schrägbankcurls. Hintere Schulter, gut für die Haltung. Alternative: Face Pulls.'),
+          P('beinbeuger_sitz', 'g80_a4', 3, 10, 15, 45, 'Supersatz mit Rudern. Sitzend statt liegend: Beinbeuger wachsen stärker.'),
+          P('curl_schraeg_kh', null, 3, 10, 15, 45, 'Supersatz mit Reverse Flys. Arme hängen hinter dem Körper, unten ganz strecken.'),
+          P('reverse_fly_ma', 'g80_b3', 3, 15, 20, 45, 'Supersatz mit Schrägbankcurls. Hintere Schulter, gut für die Haltung. Alternative: Face Pulls.'),
           P('bizeps_ma', 'g80_armcurl', 3, 10, 12, 90, 'Ohne Schwung, oben kurz anspannen, langsam ablassen.')] },
         { name: 'Pull B', items: [
           P('rueckenstrecker', null, 3, 10, 15, 120, '45°-Bank: Polster knapp unter den Hüftknochen, Rücken gerade, nur aus der Hüfte bewegen, oben Gesäss anspannen. Zuerst ohne Zusatzgewicht. Alternative: Hip Thrust.'),
           P('latzug_kz_eng', null, 3, 8, 12, 120, 'Enger, neutraler Griff. Ellbogen Richtung Hüfte ziehen.'),
           P('rudern_kz_eng', null, 3, 10, 12, 45, 'Supersatz mit Beinbeuger: abwechselnd, Schulterblätter zusammen.'),
-          P('beinbeuger_sitz', 'g80_a4', 2, 10, 15, 45, 'Supersatz mit Kabelrudern. Wie am Dienstag, Gewicht steigern.'),
-          P('bayesian_curl', null, 2, 10, 15, 45, 'Supersatz mit Reverse Flys. Bizeps in der Dehnung belasten.'),
-          P('reverse_fly_ma', 'g80_b3', 2, 15, 20, 45, 'Supersatz mit Bayesian Curl. Leichtes Gewicht, sauber.'),
+          P('beinbeuger_sitz', 'g80_a4', 3, 10, 15, 45, 'Supersatz mit Kabelrudern. Wie am Dienstag, Gewicht steigern.'),
+          P('bayesian_curl', null, 3, 10, 15, 45, 'Supersatz mit Reverse Flys. Bizeps in der Dehnung belasten.'),
+          P('reverse_fly_ma', 'g80_b3', 3, 15, 20, 45, 'Supersatz mit Bayesian Curl. Leichtes Gewicht, sauber.'),
           P('seitheben_ma', 'g80_seitheben', 3, 12, 20, 75, 'Schultern unten lassen, bis Schulterhöhe heben, kontrolliert ablassen.')] }
       ] }
     ]
